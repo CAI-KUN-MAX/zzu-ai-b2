@@ -4,3 +4,8 @@ __pycache__/
 .env
 .claude
 *.log
+*.db
+*.sqlite
+*.tar
+*.tar.gz
+*.zip

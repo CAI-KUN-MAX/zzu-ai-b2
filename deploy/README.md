@@ -88,8 +88,10 @@ sudo chmod 700 /var/lib/resume-diagnose
 
 ```bash
 cd backend
-../.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1
+../.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips=127.0.0.1
 ```
+
+> 必须带上 `--proxy-headers --forwarded-allow-ips=127.0.0.1`，否则后端无法识别 Nginx 透传的 `X-Forwarded-Proto` 和真实客户端 IP，会导致 HTTPS Cookie 丢失 `Secure` 标志且登录限流退化为 `127.0.0.1` 全站共享。
 
 建议用 systemd 托管（`/etc/systemd/system/resume-diagnose.service`）：
 
@@ -101,7 +103,7 @@ After=network.target
 [Service]
 User=<运行后端的用户>
 WorkingDirectory=/path/to/zzu-ai-b2/backend
-ExecStart=/path/to/zzu-ai-b2/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1
+ExecStart=/path/to/zzu-ai-b2/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips=127.0.0.1
 Restart=on-failure
 
 [Install]
@@ -161,5 +163,5 @@ sudo cp ~/nginx-backup-<日期>.conf /etc/nginx/conf.d/resume-diagnose.conf && s
 **限流和 HTTPS 只对经过 Nginx 的请求有效。** 后端必须只监听本机，并在云服务器安全组里关掉 8000 端口的公网访问，否则别人可以绕过 TLS 和限流直接请求后端：
 
 ```bash
-uvicorn app.main:app --host 127.0.0.1 --port 8000
+uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips=127.0.0.1
 ```
