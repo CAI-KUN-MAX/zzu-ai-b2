@@ -662,6 +662,7 @@ export function JobResultPage({
   const { data: task, error, transient, polling, retry } = useTask(getJobMatchTask, taskId);
   const [now, setNow] = useState(Date.now);
   const [overrides, setOverrides] = useState<Record<string, JobMatchItem>>({});
+  const [retryTaskIds, setRetryTaskIds] = useState<Record<string, string>>({});
   const [itemRetry, setItemRetry] = useState<{ jobId: string; taskId: string | null; startedAt: string } | null>(null);
   const [itemRetryError, setItemRetryError] = useState<string | null>(null);
   const retryInFlight = useRef(false);
@@ -675,18 +676,26 @@ export function JobResultPage({
         delete next[itemRetry.jobId];
         return next;
       });
+      setRetryTaskIds(previous => {
+        const next = { ...previous };
+        delete next[itemRetry.jobId];
+        return next;
+      });
       setItemRetryError(retryPollError);
       setItemRetry(null);
       retryInFlight.current = false;
     }
   }, [itemRetry?.taskId, retryPollError, retryPolling, retryTransient]);
   useEffect(() => {
-    setOverrides({}); setItemRetry(null); setItemRetryError(null); retryInFlight.current = false;
+    setOverrides({}); setRetryTaskIds({}); setItemRetry(null); setItemRetryError(null); retryInFlight.current = false;
   }, [taskId]);
   useEffect(() => {
     if (!retryTask || !itemRetry?.taskId) return;
     const item = retryTask.items.find(i => i.job_id === itemRetry.jobId);
-    if (item) setOverrides(previous => ({ ...previous, [item.job_id]: item }));
+    if (item) {
+      setOverrides(previous => ({ ...previous, [item.job_id]: item }));
+      setRetryTaskIds(previous => ({ ...previous, [item.job_id]: itemRetry.taskId! }));
+    }
     if (retryTask.status === "succeeded" || retryTask.status === "failed") {
       retryInFlight.current = false;
       if (retryTask.status === "failed") setItemRetryError(retryTask.error ?? "重新分析未完成，请重试");
@@ -942,7 +951,7 @@ export function JobResultPage({
             </button>; })}</div>
             <p className="picker-hint">结果根据简历与岗位内容计算，分析建议仅供参考。</p>
           </section>
-          {detailJob && <JobDetail key={detailJob.job_id} item={detailJob} job={displayedJobs[detailJob.job_id]} taskId={taskId} resumeId={resumeId} embeddingStatus={task?.embedding_status} onStartInterview={startInterview} onRetry={() => handleItemRetry(detailJob.job_id)} retrying={Boolean(itemRetry) || task?.status === "running" || task?.status === "queued"} retryError={itemRetryError || retryPollError} now={now} />}
+          {detailJob && <JobDetail key={`${detailJob.job_id}:${retryTaskIds[detailJob.job_id] ?? taskId}`} item={detailJob} job={displayedJobs[detailJob.job_id]} taskId={retryTaskIds[detailJob.job_id] ?? taskId} resumeId={resumeId} embeddingStatus={task?.embedding_status} onStartInterview={startInterview} onRetry={() => handleItemRetry(detailJob.job_id)} retrying={Boolean(itemRetry) || task?.status === "running" || task?.status === "queued"} retryError={itemRetryError || retryPollError} now={now} />}
         </div>
       )}
     </main>

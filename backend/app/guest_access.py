@@ -39,8 +39,23 @@ class GuestAccessMiddleware(BaseHTTPMiddleware):
             if path == '/api/auth/me' and not re.fullmatch(r'[a-f0-9]{64}', request.cookies.get('resume_csrf', '')):
                 response.set_cookie('resume_csrf', secrets.token_hex(32), secure=request.url.scheme == 'https', samesite='lax', max_age=86400 * 7)
             return response
+        if path == "/api/diagnose":
+            if request.method == "POST":
+                auth = getattr(request.app.state, "auth", None)
+                if auth is not None and auth.store.path.exists():
+                    address = request.client.host if request.client else "unknown"
+                    allowed, retry = auth.allow_attempt(address, "/api/diagnose:ip")
+                    if not allowed:
+                        return JSONResponse(
+                            {"error": {"code": "RATE_LIMITED", "message": "请求过于频繁", "request_id": uuid.uuid4().hex}},
+                            status_code=429,
+                            headers={"Retry-After": str(retry), "Cache-Control": "no-store"},
+                        )
+            response = await call_next(request)
+            response.headers["Cache-Control"] = "no-store"
+            return response
         if (not request.url.path.startswith("/api/") or request.method == "OPTIONS"
-                or request.url.path == "/api/diagnose" or request.url.path.startswith("/api/jobs")):
+                or request.url.path.startswith("/api/jobs")):
             return await call_next(request)
         token = request.cookies.get(COOKIE, "")
         fresh = not re.fullmatch(r"[a-f0-9]{64}", token)

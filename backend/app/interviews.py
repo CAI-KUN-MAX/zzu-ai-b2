@@ -361,10 +361,10 @@ def fallback_question(context, draft):
         "对于“{quote}”，你会用哪些指标判断方案有效，又会如何权衡取舍？",
         "你提到“{quote}”，如果需要与团队协作落地，你会怎样拆分步骤并验证结果？",
     ] if planned else [
-        "你提到“{quote}”，你会如何具体落实？需要注意哪些风险，又打算怎样验证效果？",
-        "围绕“{quote}”，你会如何处理边界情况或失败场景？",
-        "对于“{quote}”，你会用哪些指标判断方案有效，又会如何权衡取舍？",
-        "你提到“{quote}”，如果需要与团队协作落地，你会怎样拆分步骤并验证结果？",
+        "你提到“{quote}”，当时具体是怎么落地的？遇到了什么难点，最后是如何验证效果的？",
+        "围绕“{quote}”，在真实推进中你是如何处理异常或边界情况的？",
+        "对于“{quote}”，当时核心衡量的指标是什么，你做了哪些关键取舍？",
+        "你提到“{quote}”，在这件事里你个人独立负责的部分与团队协作的边界分别是什么？",
     ])
     offset = max(context.get("round", 1) - 1, 0) % len(templates)
     ordered_templates = templates[offset:] + templates[:offset]
@@ -390,6 +390,8 @@ class InterviewService:
                 resume_text TEXT NOT NULL, jd_text TEXT NOT NULL,
                 state TEXT NOT NULL, created_at REAL NOT NULL, expires_at REAL NOT NULL
             )""")
+            db.execute("CREATE INDEX IF NOT EXISTS interviews_resume_id ON interviews(resume_id)")
+            db.execute("CREATE INDEX IF NOT EXISTS interviews_expires_at ON interviews(expires_at)")
 
     async def generate(self, context, request_id):
         messages = build_messages(context)
@@ -418,8 +420,14 @@ class InterviewService:
                                     raise ValueError("incomplete_output")
                                 result = parse_output(response.choices[0].message.content, context)
                                 source = "llm"
-                                logger.info("interview request_id=%s category=success elapsed_ms=%s", request_id,
-                                            int((time.monotonic() - started) * 1000))
+                                usage = getattr(response, "usage", None)
+                                logger.info(
+                                    "interview request_id=%s category=success model=%s elapsed_ms=%s prompt_tokens=%s completion_tokens=%s total_tokens=%s",
+                                    request_id, model, int((time.monotonic() - started) * 1000),
+                                    getattr(usage, "prompt_tokens", None),
+                                    getattr(usage, "completion_tokens", None),
+                                    getattr(usage, "total_tokens", None),
+                                )
                                 return result, source
                             except (ValueError, TypeError) as validation_error:
                                 known_checks = {"invalid_next_question", "invalid_question_evidence",

@@ -98,10 +98,12 @@ def extract_text(path, kind, max_pages):
             pages = len(reader.pages)
             if pages > max_pages:
                 raise IngestError(415, "UNSUPPORTED_FILE", f"PDF 最多支持 {max_pages} 页，请拆分后上传")
-            text = "\n".join(page.extract_text() or "" for page in reader.pages)
+            page_texts = [page.extract_text() or "" for page in reader.pages]
+            text = "\n".join(page_texts)
             source = "pdf_text"
             if not pages:
                 raise IngestError(422, "OCR_FAILED", "PDF 没有可读取的页面")
+            sparse_pages = [idx for idx, page_text in enumerate(page_texts) if len(page_text.strip()) < 40]
             if len(text.strip()) / pages < 80:
                 ocr = get_provider()
                 try:
@@ -119,15 +121,50 @@ def extract_text(path, kind, max_pages):
                         low_conf += recognized.low_conf
                 text = "\n".join(parts)
                 source, provider = "pdf_ocr", "rapidocr"
+            elif sparse_pages:
+                # 混合型 PDF（部分页面有文字、部分页面是扫描图片）：仅对低文本页做逐页 OCR 兜底，防止静默丢页。
+                try:
+                    ocr = get_provider()
+                    import pymupdf
+                    with pymupdf.open(path) as document:
+                        for idx in sparse_pages:
+                            page = document[idx]
+                            if page.rect.width * page.rect.height * (200 / 72) ** 2 > 25_000_000:
+                                continue
+                            recognized = ocr.recognize_png(page.get_pixmap(dpi=200, alpha=False).tobytes("png"))
+                            if recognized.text.strip():
+                                page_texts[idx] = recognized.text
+                                low_conf += recognized.low_conf
+                                source, provider = "pdf_ocr", "rapidocr"
+                    text = "\n".join(page_texts)
+                except (OcrUnavailable, ImportError):
+                    pass
         elif kind == "docx":
             document = Document(path)
             blocks = []
+            seen_extra = set()
+            for section in document.sections:
+                for container in (section.header, section.footer):
+                    if container is None:
+                        continue
+                    for p in container.paragraphs:
+                        val = p.text.strip()
+                        if val and val not in seen_extra:
+                            seen_extra.add(val)
+                            blocks.append(val)
             for element in document.element.body:
                 if element.tag == qn("w:p"):
                     blocks.append(Paragraph(element, document).text)
                 elif element.tag == qn("w:tbl"):
                     blocks.extend(" | ".join(cell.text for cell in row.cells)
                                   for row in Table(element, document).rows)
+                # 提取嵌入在绘图/形状文本框中的文字（国内简历模板常用文本框放个人信息与标题）
+                for txbx in element.iter(qn("w:txbxContent")):
+                    for p_el in txbx.iter(qn("w:p")):
+                        val = "".join(t.text or "" for t in p_el.iter(qn("w:t"))).strip()
+                        if val and val not in seen_extra:
+                            seen_extra.add(val)
+                            blocks.append(val)
             text = "\n".join(blocks)
         else:
             # Check availability before decoding, so unavailable deployments give
@@ -162,6 +199,8 @@ class Store:
     def connect(self):
         connection = sqlite3.connect(self.path, timeout=10)
         connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys=ON")
+        connection.execute("PRAGMA busy_timeout=10000")
         try:
             with connection:
                 yield connection
@@ -170,6 +209,8 @@ class Store:
 
     def initialize(self):
         with self.connect() as db:
+            db.execute("PRAGMA journal_mode=WAL")
+            db.execute("PRAGMA synchronous=NORMAL")
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS resumes (
                     id TEXT PRIMARY KEY, name TEXT NOT NULL, sha256 TEXT NOT NULL UNIQUE,
@@ -200,6 +241,7 @@ class Store:
                 db.execute("INSERT INTO resumes (id,name,sha256,file_path,source,text,chars,pages,provider,elapsed_ms,status,error,created_at,low_conf) SELECT id,name,sha256,file_path,source,text,chars,pages,provider,elapsed_ms,status,error,created_at,low_conf FROM resumes_legacy")
                 db.execute("DROP TABLE resumes_legacy")
             db.execute("CREATE INDEX IF NOT EXISTS resumes_owner_hash ON resumes(owner,sha256)")
+            db.execute("CREATE INDEX IF NOT EXISTS tasks_kind_status ON tasks(kind,status)")
         self.interrupt()
 
     def interrupt(self):

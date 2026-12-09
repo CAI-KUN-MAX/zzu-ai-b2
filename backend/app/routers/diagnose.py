@@ -8,7 +8,7 @@ import uuid
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from openai import AsyncOpenAI, APITimeoutError
 from pydantic import ValidationError
 
@@ -21,7 +21,7 @@ load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
-MODEL = "glm-4-flash"
+MODEL = os.getenv("DIAGNOSE_MODEL", "glm-4-flash").strip() or "glm-4-flash"
 # 实测正常长度输入单次 15–50 秒；单次上限 50 秒，含一次重试总上限 75 秒。
 # 前端 VITE_API_TIMEOUT 与 Nginx proxy_read_timeout 都要大于 TOTAL_TIMEOUT
 TOTAL_TIMEOUT = 75
@@ -338,7 +338,45 @@ def validate_length(payload):
 
 
 @router.post("/api/diagnose", response_model=DiagnoseResponse,
-             responses={status: {"model": ErrorResponse} for status in (400, 413, 422, 500, 504)})
+             responses={status: {"model": ErrorResponse} for status in (400, 413, 422, 429, 500, 504)})
+async def diagnose_http(payload: DiagnoseRequest, request: Request):
+    validate_length(payload)
+    if classify_resume(payload.resume_text).status == "not_resume":
+        raise HTTPException(status_code=422, detail={
+            "code": "CONTENT_MISMATCH", "message": "提交内容不是可用于诊断的简历，请重新上传"})
+    if os.getenv("MOCK_MODE", "false").lower() == "true":
+        return await diagnose(payload)
+
+    match_jobs = getattr(request.app.state, "match_jobs", None)
+    if match_jobs is None or not match_jobs.store.path.exists():
+        return await diagnose(payload)
+
+    options = payload.options or {}
+    language = options.get("language")
+    can_cache = (not isinstance(language, str) or language == "zh-CN") and options.get("include_suggestions", True) is not False
+    cache_key = None
+    if can_cache:
+        from app.matching import cache_key as build_cache_key, now as current_timestamp
+        cache_key = build_cache_key(payload.resume_text, payload.jd_text)
+        cached = match_jobs.cache_get(cache_key)
+        if cached is not None:
+            return apply_response_options(cached.model_copy(deep=True), payload)
+
+    async with match_jobs.llm_gate:
+        if cache_key is not None:
+            cached = match_jobs.cache_get(cache_key)
+            if cached is not None:
+                return apply_response_options(cached.model_copy(deep=True), payload)
+        report = await diagnose(payload)
+        if cache_key is not None and report.meta.mode == "llm":
+            with match_jobs.store.connect() as db:
+                db.execute(
+                    "INSERT OR REPLACE INTO llm_cache (key,result,created_at) VALUES (?,?,?)",
+                    (cache_key, report.model_dump_json(), current_timestamp()),
+                )
+        return report
+
+
 async def diagnose(payload: DiagnoseRequest):
     validate_length(payload)
     if classify_resume(payload.resume_text).status == "not_resume":
@@ -383,6 +421,14 @@ async def diagnose(payload: DiagnoseRequest):
                             raise ValueError("incomplete_response")
                         report = parse_report(response.choices[0].message.content, payload, request_id,
                                               int((time.monotonic() - start_time) * 1000), lenient=repair)
+                        usage = getattr(response, "usage", None)
+                        logger.info(
+                            "diagnose request_id=%s category=success model=%s attempt=%s elapsed_ms=%s prompt_tokens=%s completion_tokens=%s total_tokens=%s",
+                            request_id, MODEL, attempt, int((time.monotonic() - start_time) * 1000),
+                            getattr(usage, "prompt_tokens", None),
+                            getattr(usage, "completion_tokens", None),
+                            getattr(usage, "total_tokens", None),
+                        )
                         return report
                     except (ValueError, KeyError, TypeError) as validation_error:
                         presentation_only = str(validation_error) in {

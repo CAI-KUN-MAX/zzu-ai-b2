@@ -99,6 +99,7 @@ export function JobMatchPage({
   const [jobTotal, setJobTotal] = useState(0);
   const [jobsLoading, setJobsLoading] = useState(true);
   const [jobsError, setJobsError] = useState<string | null>(null);
+  const [jobsAttempt, setJobsAttempt] = useState(0);
   const [category, setCategory] = useState<string>(ALL);
   const [education, setEducation] = useState<string>(ALL);
   const [city, setCity] = useState<string>(ALL);
@@ -212,7 +213,7 @@ export function JobMatchPage({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [jobsAttempt]);
 
   const categories = useMemo(() => {
     const set = new Set(jobs.map((job) => job.category));
@@ -390,10 +391,17 @@ export function JobMatchPage({
             <label className="picker-select"><span className="sr-only">学历</span><select value={education} onChange={(e) => setEducation(e.target.value)}><option value={ALL}>全部学历</option>{educationOptions.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
             <label className="picker-select"><span className="sr-only">工作地区</span><select value={city} onChange={(e) => setCity(e.target.value)}><option value={ALL}>全部地区</option>{cityGroups.map((group) => <optgroup key={group.label} label={group.label}>{group.options.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</optgroup>)}</select></label>
             <div className="picker-categories" role="group" aria-label="专业类别">
-              {categories.map((item) => <button type="button" key={item} aria-pressed={item === category} onClick={() => setCategory(item)} className={item === category ? "active" : ""}>{item}<span>{item === ALL ? filteredJobs.length : categoryCount.get(item) ?? 0}</span></button>)}
+              {categories.map((item) => <button type="button" key={item} aria-pressed={item === category} disabled={jobsLoading} onClick={() => setCategory(item)} className={item === category ? "active" : ""}>{item}<span>{jobsLoading ? "…" : item === ALL ? filteredJobs.length : categoryCount.get(item) ?? 0}</span></button>)}
             </div>
           </div>
-          {jobsLoading ? (!recResumeId && <p className="picker-message" aria-busy="true">正在加载岗位…</p>) : jobsError ? <p className="picker-message" role="alert">{jobsError}</p> : listJobsToShow.length === 0 ? (
+          {jobsLoading ? (
+            <p className="picker-message" aria-busy="true">正在加载岗位目录…</p>
+          ) : jobsError ? (
+            <div className="picker-message" role="alert">
+              <p>{jobsError}</p>
+              <button type="button" className="picker-clear" onClick={() => setJobsAttempt((attempt) => attempt + 1)}>重新加载</button>
+            </div>
+          ) : listJobsToShow.length === 0 ? (
             <div className="picker-message"><p>{filtering ? "没有找到符合条件的岗位，请尝试其他分类或关键词。" : recItems.length ? "其他岗位已全部显示在上方推荐中。" : "暂无可展示的岗位。"}</p>{filtering && <button type="button" className="picker-clear" onClick={clearFilters}>清除筛选</button>}</div>
           ) : (
             <section className="picker-list" aria-label={filtering ? "筛选结果" : "全部岗位"}>
@@ -413,7 +421,7 @@ export function JobMatchPage({
         </div>
         <div className="picker-aside">
           <section className="picker-panel" aria-label="已选岗位">
-            <div className="picker-panel-head"><h2>已选岗位</h2><span><b>{selected.length}</b> / {jobTotal}</span></div>
+            <div className="picker-panel-head"><h2>已选岗位</h2><span><b>{selected.length}</b> / {jobsLoading ? "…" : jobTotal}</span></div>
             {selected.length === 0 ? <p className="picker-empty">还没有选，点击岗位卡片选择</p> : <div className="picker-picked">
               {selected.map((id) => {
                 const job = jobIndex[id];

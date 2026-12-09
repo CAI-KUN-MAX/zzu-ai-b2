@@ -6,7 +6,16 @@
 /** 只有 .env 里明确写 VITE_USE_MOCK=true 才启用 mock，漏配时默认请求真实后端 */
 export const IS_MOCK_MODE = import.meta.env.VITE_USE_MOCK === "true";
 
-export const API_BASE = (import.meta.env.VITE_API_BASE ?? "").replace(/\/+$/, "");
+export const API_BASE = resolveApiBase(import.meta.env.VITE_API_BASE);
+
+/** HTTPS 页面不能请求 http:// 接口，否则会被浏览器按混合内容直接拦截。 */
+function resolveApiBase(value: string | undefined) {
+  const base = (value ?? "").replace(/\/+$/, "");
+  if (typeof window !== "undefined" && window.location.protocol === "https:" && /^http:\/\//i.test(base)) {
+    return "";
+  }
+  return base;
+}
 
 /** 诊断 / 匹配结果类请求超时，需大于后端总超时（75s） */
 export const TIMEOUT_MS = Number(import.meta.env.VITE_API_TIMEOUT ?? 80000);

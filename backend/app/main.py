@@ -1,3 +1,4 @@
+import logging
 import os
 import uuid
 from contextlib import asynccontextmanager
@@ -96,6 +97,16 @@ async def handle_http_error(request: Request, exc: HTTPException):
 @app.exception_handler(RequestValidationError)
 async def handle_validation_error(request: Request, exc: RequestValidationError):
     return error_response(422)
+
+
+@app.exception_handler(Exception)
+async def handle_unexpected_error(request: Request, exc: Exception):
+    request_id = uuid.uuid4().hex
+    logging.getLogger(__name__).warning(
+        "unhandled_exception request_id=%s path=%s category=%s",
+        request_id, request.url.path, type(exc).__name__,
+    )
+    return error_response(500, request_id=request_id)
 
 
 app.include_router(router)

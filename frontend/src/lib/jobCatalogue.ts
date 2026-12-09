@@ -1,21 +1,88 @@
 import type { Job, JobList } from "../types";
 
-/** Both entry points must use the complete catalogue, never a preview-page count. */
-export async function loadJobCatalogue(fetchPage: (params: { page: number; page_size: number }) => Promise<JobList>): Promise<JobList> {
-  const first = await fetchPage({ page: 1, page_size: 100 });
-  const items = [...first.items];
-  const pages = Math.ceil(first.total / 100);
-  for (let page = 2; page <= pages; page += 1) {
-    const next = await fetchPage({ page, page_size: 100 });
-    if (next.total !== first.total || next.catalogue_version !== first.catalogue_version) {
-      throw new Error("岗位目录已更新，请刷新后重试");
+const PAGE_SIZE = 100;
+const PAGE_CONCURRENCY = 4;
+const PAGE_ATTEMPTS = 3;
+/** 首页和选岗页共用同一次加载结果，避免短时间内重复拉取整份目录。 */
+const CACHE_TTL_MS = 60_000;
+
+type FetchPage = (params: { page: number; page_size: number }) => Promise<JobList>;
+
+let cachedCatalogue: { fetcher: FetchPage; at: number; promise: Promise<JobList> } | null = null;
+
+export function clearJobCatalogueCache() {
+  cachedCatalogue = null;
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function retryable(error: unknown) {
+  const status = (error as { status?: number | null } | null)?.status;
+  return status == null || status === 429 || status >= 500;
+}
+
+async function fetchPageWithRetry(fetcher: FetchPage, page: number): Promise<JobList> {
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= PAGE_ATTEMPTS; attempt += 1) {
+    try {
+      return await fetcher({ page, page_size: PAGE_SIZE });
+    } catch (error) {
+      lastError = error;
+      if (attempt === PAGE_ATTEMPTS || !retryable(error)) break;
+      await sleep(attempt * 400);
     }
-    items.push(...next.items);
   }
+  throw lastError;
+}
+
+async function fetchCatalogue(fetcher: FetchPage): Promise<JobList> {
+  const first = await fetchPageWithRetry(fetcher, 1);
+  const pages = Math.ceil(first.total / PAGE_SIZE);
+  const remaining = Array.from({ length: Math.max(0, pages - 1) }, (_, index) => index + 2);
+  const results = new Map<number, JobList>();
+  let next = 0;
+  let failure: unknown = null;
+
+  async function worker() {
+    while (!failure && next < remaining.length) {
+      const page = remaining[next];
+      next += 1;
+      try {
+        const data = await fetchPageWithRetry(fetcher, page);
+        if (data.total !== first.total || data.catalogue_version !== first.catalogue_version) {
+          throw new Error("岗位目录已更新，请刷新后重试");
+        }
+        results.set(page, data);
+      } catch (error) {
+        failure = error;
+      }
+    }
+  }
+
+  await Promise.all(
+    Array.from({ length: Math.min(PAGE_CONCURRENCY, remaining.length) }, worker)
+  );
+  if (failure) throw failure;
+
+  const items = [...first.items];
+  remaining.forEach((page) => items.push(...(results.get(page)?.items ?? [])));
   if (items.length !== first.total || new Set(items.map((job) => job.job_id)).size !== first.total) {
     throw new Error("岗位目录加载不完整，请刷新后重试");
   }
   return { ...first, items };
+}
+
+/** Both entry points must use the complete catalogue, never a preview-page count. */
+export function loadJobCatalogue(fetcher: FetchPage): Promise<JobList> {
+  if (cachedCatalogue && cachedCatalogue.fetcher === fetcher && Date.now() - cachedCatalogue.at < CACHE_TTL_MS) {
+    return cachedCatalogue.promise;
+  }
+  const entry = { fetcher, at: Date.now(), promise: fetchCatalogue(fetcher) };
+  cachedCatalogue = entry;
+  entry.promise.catch(() => {
+    if (cachedCatalogue === entry) cachedCatalogue = null;
+  });
+  return entry.promise;
 }
 
 export function normalizeCity(city: string) {

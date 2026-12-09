@@ -71,15 +71,15 @@ export default function App() {
   const auth = useAuth();
   const [authDialog, setAuthDialog] = useState<"login" | "register" | null>(null);
   const [authActionError, setAuthActionError] = useState<string | null>(null);
-  const [lastMatch, setLastMatch] = useState<MatchRecord | null>(() => loadLastMatch());
-  const [view, setView] = useState<View>(() => initialView(lastMatch));
+  const [lastMatch, setLastMatch] = useState<MatchRecord | null>(null);
+  const [view, setView] = useState<View>({ name: "home" });
   const [interviewOpen, setInterviewOpen] = useState(false);
   // 从侧栏或浏览器后退离开结果页，面试也算结束；回来时先看到结果
   useEffect(() => {
     if (view.name !== "jobResult") setInterviewOpen(false);
   }, [view.name]);
   const [homeJobs, setHomeJobs] = useState<Job[]>([]);
-  const [recentResume, setRecentResume] = useState<StoredResume | null>(() => loadLastResume());
+  const [recentResume, setRecentResume] = useState<StoredResume | null>(null);
   const uploadInputRef = useRef<HTMLInputElement>(null);
   const [homeUploading, setHomeUploading] = useState(false);
   const [homeUploadError, setHomeUploadError] = useState<string | null>(null);
@@ -87,12 +87,33 @@ export default function App() {
   const { data: homeIngest, error: homePollError, polling: homePolling, retry: retryHomeIngest } = useTask<IngestTask>(getIngestTask, homeUploadTask);
   const [homeTotal, setHomeTotal] = useState<number | null>(null);
   const [homeCategories, setHomeCategories] = useState<number | null>(null);
+  const [homeCatalogueStatus, setHomeCatalogueStatus] = useState<"loading" | "error" | "ready">("loading");
   const [homeJdJob, setHomeJdJob] = useState<Job | null>(null);
   // 草稿只在切页时读一次，用 ref 存避免每次勾选都让 App 重渲染
-  const draftRef = useRef<JobMatchDraft>({ ...loadDraft(), files: [] });
+  const draftRef = useRef<JobMatchDraft>({ resumeTaskId: null, selected: [], files: [] });
   // hashchange 回调里要读最新的可恢复记录，不能依赖闭包里的初始值
   const lastMatchRef = useRef<MatchRecord | null>(lastMatch);
   lastMatchRef.current = lastMatch;
+
+  // 等登录态确认并切换 storageScope 后再读取对应用户的本地缓存，避免已登录用户刷新串读游客记录
+  useEffect(() => {
+    if (auth.status !== "authenticated" && auth.status !== "anonymous") return;
+    const scopedMatch = loadLastMatch();
+    const scopedResume = loadLastResume();
+    const scopedDraft = loadDraft();
+    setLastMatch(scopedMatch);
+    setRecentResume(scopedResume);
+    draftRef.current = { ...scopedDraft, files: [] };
+    setView((current) => {
+      if (current.name === "home" && window.location.hash === RESULT_HASH && scopedMatch) {
+        return initialView(scopedMatch);
+      }
+      if (current.name === "jobResult" && (!scopedMatch || current.taskId !== scopedMatch.taskId)) {
+        return scopedMatch ? initialView(scopedMatch) : { name: "home" };
+      }
+      return current;
+    });
+  }, [auth.status, auth.user?.username]);
 
   useEffect(() => {
     if (!homeUploadTask || homeIngest?.status !== "succeeded") return;
@@ -132,17 +153,20 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
+    setHomeCatalogueStatus("loading");
     // 总量与分类覆盖取自完整目录，速览仍优先展示开放岗位。
     loadJobCatalogue(listJobs).then((data) => {
       if (cancelled) return;
       setHomeJobs(data.items.filter((job) => job.application_status === "open"));
       setHomeTotal(data.total);
       setHomeCategories(new Set(data.items.map((job) => job.category)).size);
+      setHomeCatalogueStatus("ready");
     }).catch(() => {
       if (!cancelled) {
         setHomeJobs([]);
         setHomeTotal(null);
         setHomeCategories(null);
+        setHomeCatalogueStatus("error");
       }
     });
     return () => { cancelled = true; };
@@ -370,7 +394,13 @@ export default function App() {
 
                 <div className="dashboard-stats">
                   <span>
-                    岗位库共 <b>{homeTotal ?? "—"}</b> 个岗位，覆盖 <b>{homeCategories ?? "—"}</b> 类专业
+                    {homeCatalogueStatus === "loading" ? (
+                      "岗位库正在加载…"
+                    ) : homeCatalogueStatus === "error" ? (
+                      "岗位目录暂时不可用，请刷新重试"
+                    ) : (
+                      <>岗位库共 <b>{homeTotal ?? "—"}</b> 个岗位，覆盖 <b>{homeCategories ?? "—"}</b> 类专业</>
+                    )}
                   </span>
                 </div>
               </section>
@@ -389,14 +419,18 @@ export default function App() {
                     </button>
                   </div>
                 </div>
-                {homeJobs.length ? (
+                {homeCatalogueStatus === "loading" ? (
+                  <p className="dashboard-copy" aria-busy="true">正在加载岗位速览…</p>
+                ) : homeCatalogueStatus === "error" ? (
+                  <p className="dashboard-copy">岗位目录暂时不可用，请稍后刷新重试。</p>
+                ) : homeJobs.length ? (
                   <JobCarousel
                     jobs={jobsExpanded ? previewList : previewList.slice(0, 6)}
                     selectedIds={draftRef.current.selected}
                     onOpen={setHomeJdJob}
                   />
                 ) : (
-                  <p className="dashboard-copy">岗位目录暂时不可用，请稍后查看。</p>
+                  <p className="dashboard-copy">当前暂无可展示的开放岗位。</p>
                 )}
               </section>
 
