@@ -35,8 +35,7 @@ def combine(vectors, lengths):
     return [x / norm for x in result]
 
 
-async def similarities(resume, jobs, gate, *, usage=None, batch_size=BATCH_SIZE):
-    texts = [resume] + [job["jd_text"] for job in jobs]
+async def _encode_texts(texts, gate, *, usage=None, batch_size=BATCH_SIZE):
     groups = [chunks(text) for text in texts]
     flat = [chunk for group in groups for chunk in group]
     if not all(groups) or len(flat) > MAX_CHUNKS:
@@ -67,7 +66,7 @@ async def similarities(resume, jobs, gate, *, usage=None, batch_size=BATCH_SIZE)
             offset += len(group)
         if any(len(vector) != len(result[0]) for vector in result):
             raise EmbeddingError("invalid_vector")
-        return [max(-1.0, min(1.0, sum(a * b for a, b in zip(result[0], vector)))) for vector in result[1:]]
+        return result
     except (TimeoutError, APITimeoutError):
         raise EmbeddingError("timeout") from None
     except APIStatusError as exc:
@@ -85,6 +84,46 @@ async def similarities(resume, jobs, gate, *, usage=None, batch_size=BATCH_SIZE)
         raise
     except Exception:
         raise EmbeddingError("unavailable") from None
+
+
+async def embed_single(text, gate, *, usage=None, batch_size=BATCH_SIZE):
+    return (await _encode_texts([text], gate, usage=usage, batch_size=batch_size))[0]
+
+
+async def similarities(resume, jobs, gate, *, usage=None, batch_size=BATCH_SIZE, vector_index=None):
+    can_use_index = (
+        vector_index is not None
+        and getattr(vector_index, "available", False)
+        and getattr(vector_index, "model", "") == MODEL
+        and getattr(vector_index, "dimensions", 0) == DIMENSIONS
+    )
+    if not can_use_index:
+        result = await _encode_texts([resume] + [job["jd_text"] for job in jobs], gate, usage=usage, batch_size=batch_size)
+        return [max(-1.0, min(1.0, sum(a * b for a, b in zip(result[0], vector)))) for vector in result[1:]]
+
+    cached = {}
+    missing_jobs = []
+    for job in jobs:
+        vec = vector_index.get_vector(job["job_id"], job["jd_text"])
+        if vec is not None:
+            cached[job["job_id"]] = vec
+        else:
+            missing_jobs.append(job)
+
+    encoded = await _encode_texts(
+        [resume] + [job["jd_text"] for job in missing_jobs],
+        gate,
+        usage=usage,
+        batch_size=batch_size,
+    )
+    resume_vec = encoded[0]
+    for job, vec in zip(missing_jobs, encoded[1:]):
+        cached[job["job_id"]] = vec
+
+    return [
+        max(-1.0, min(1.0, float(sum(a * b for a, b in zip(resume_vec, cached[job["job_id"]])))))
+        for job in jobs
+    ]
 
 
 def apply(items, jobs, values):

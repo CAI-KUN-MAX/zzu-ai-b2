@@ -11,6 +11,7 @@ from copy import deepcopy
 from datetime import datetime, timezone
 
 from app import matching, job_embedding, skill_evidence
+from app.hybrid_index import rrf_fuse
 from app.job_repository import test_ready
 from app.job_schemas import JobMatchRequest
 from app.routers.diagnose import MAX_TOTAL_CHARS, MIN_CHARS, SYSTEM_PROMPT
@@ -78,13 +79,26 @@ def finish_unresolved(items, error):
                         analysis_error=error, analysis_finished_at=finished.isoformat(), analysis_elapsed_ms=elapsed)
 
 
+_JD_FEATURE_CACHE: dict[str, tuple[list[str], dict[str, int]]] = {}
+
+
+def _jd_features(jd: str):
+    cached = _JD_FEATURE_CACHE.get(jd)
+    if cached is not None:
+        return cached
+    terms = [term for term in matching.jd_terms(jd) if term not in GENERIC_JOB_TERMS]
+    profile = matching.profile2gram(jd)
+    if len(_JD_FEATURE_CACHE) < 10000:
+        _JD_FEATURE_CACHE[jd] = (terms, profile)
+    return terms, profile
+
+
 def base_scores(resume, jobs, recommendation=False):
     items = []
     for job in jobs:
         jd = job["jd_text"]
-        item = matching.score_resume(jd, resume, [term for term in matching.jd_terms(jd) if term not in GENERIC_JOB_TERMS],
-                                     matching.profile2gram(jd),
-                                     required_education=job["education"])
+        terms, profile = _jd_features(jd)
+        item = matching.score_resume(jd, resume, terms, profile, required_education=job["education"])
         bonus = min(100 - item["score"], intent_bonus(resume["text"], job)) if recommendation else 0
         item["score"] += bonus
         item["stage1_score"] = item["score"]
@@ -136,7 +150,8 @@ class JobMatchService:
                 fail(404, "JOB_NOT_FOUND", "岗位不存在")
             if job.application_status != "open" and not (job.application_status == "unverified" and test_ready(job)):
                 fail(409, "JOB_NOT_OPEN", "岗位已关闭或岗位信息不完整")
-            jobs.append(job.model_dump(mode="json"))
+            job_dict_fn = getattr(self.repository, "job_dict", None)
+            jobs.append(job_dict_fn(identifier) if job_dict_fn else job.model_dump(mode="json"))
         # Snapshots are deliberately stored, unlike the older HR-facing match task.
         snapshot = dict(owner=owner, resume_id=row["id"], resume_text=row["text"], jobs=jobs,
                         recommendation=recommendation,
@@ -162,10 +177,43 @@ class JobMatchService:
         candidates = self.repository.recommendation_candidates(payload.category, payload.city.strip() if payload.city else None)
         if not candidates:
             fail(404, "NO_RECOMMENDABLE_JOBS", "没有符合意向的岗位，请调整筛选条件")
-        jobs = [job.model_dump(mode="json") for job in candidates]
+        job_dict_fn = getattr(self.repository, "job_dict", None)
+        jobs = [
+            job_dict_fn(job.job_id) if (job_dict_fn and hasattr(job, "job_id")) else job.model_dump(mode="json")
+            for job in candidates
+        ]
         scored = await asyncio.to_thread(base_scores, dict(id=row["id"], name="", text=row["text"]), jobs, True)
-        return self.create(JobMatchRequest(resume_id=payload.resume_id,
-                                           job_ids=[item["job_id"] for item in scored[:30]]),
+        selected_ids = [item["job_id"] for item in scored[:30]]
+        if len(scored) > 30 and os.getenv("HYBRID_RECALL_ENABLED", "true").lower() == "true":
+            bm25_index = getattr(self.repository, "bm25_index", None)
+            if bm25_index is not None:
+                candidate_id_set = {item["job_id"] for item in scored}
+                rankings = [[item["job_id"] for item in scored]]
+                bm25_scores = await asyncio.to_thread(bm25_index.score, row["text"], candidate_id_set)
+                if bm25_scores:
+                    bm25_rank = [jid for jid, _ in sorted(bm25_scores.items(), key=lambda kv: (-kv[1], kv[0]))]
+                    rankings.append(bm25_rank)
+                vector_index = getattr(self.repository, "vector_index", None)
+                if (
+                    os.getenv("JOB_EMBEDDING_ENABLED", "false").lower() == "true"
+                    and vector_index is not None
+                    and getattr(vector_index, "available", False)
+                ):
+                    try:
+                        resume_vec = await job_embedding.embed_single(row["text"], self.match_jobs.llm_gate)
+                        vec_hits = await asyncio.to_thread(vector_index.search, resume_vec, candidate_id_set, 60)
+                        if vec_hits:
+                            rankings.append([jid for jid, _ in vec_hits])
+                    except job_embedding.EmbeddingError:
+                        pass
+                if len(rankings) > 1:
+                    fused = rrf_fuse(rankings)
+                    score_by_id = {item["job_id"]: item["stage1_score"] for item in scored}
+                    selected_ids = sorted(
+                        candidate_id_set,
+                        key=lambda jid: (-fused.get(jid, 0.0), -score_by_id.get(jid, 0), jid),
+                    )[:30]
+        return self.create(JobMatchRequest(resume_id=payload.resume_id, job_ids=selected_ids),
                            recommendation=True, owner=owner)
 
     def task(self, identifier):
@@ -246,13 +294,15 @@ class JobMatchService:
                                     analysis_started_at=None, analysis_finished_at=None, analysis_elapsed_ms=None)
                         items = [item]
                     jobs_by_id = {job["job_id"]: job for job in snapshot["jobs"]}
-                    await asyncio.to_thread(add_skill_assessments, items, row["text"], jobs_by_id)
                     embedding_status = snapshot.get("embedding_status", "disabled") if snapshot.get("retry_item") else "disabled"
                     embedding_error = snapshot.get("embedding_error") if snapshot.get("retry_item") else None
                     if snapshot.get("embedding_enabled") and not snapshot.get("retry_item"):
                         self.repository.update(identifier, stage="语义匹配", progress=10)
                         try:
-                            values = await job_embedding.similarities(row["text"], snapshot["jobs"], self.match_jobs.llm_gate)
+                            vector_index = getattr(self.repository, "vector_index", None)
+                            values = await job_embedding.similarities(
+                                row["text"], snapshot["jobs"], self.match_jobs.llm_gate, vector_index=vector_index
+                            )
                             job_embedding.apply(items, snapshot["jobs"], values)
                             for item in items:
                                 item.update(matching.level_fields(item["score"]))

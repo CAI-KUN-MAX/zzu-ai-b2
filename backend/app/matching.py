@@ -197,7 +197,8 @@ async def run_diagnose(resume, jd):
 
 
 def cache_key(resume, jd):
-    return hashlib.sha256((resume + "\0" + jd + "\0" + PROMPT_VERSION + "\0" + SYSTEM_PROMPT).encode()).hexdigest()
+    from app.routers.diagnose import MODEL
+    return hashlib.sha256((resume + "\0" + jd + "\0" + MODEL + "\0" + PROMPT_VERSION + "\0" + SYSTEM_PROMPT).encode()).hexdigest()
 
 
 class MatchJobs:

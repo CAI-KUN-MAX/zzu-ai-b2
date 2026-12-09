@@ -1,13 +1,20 @@
 """Catalogue and task persistence; no schema changes or source-data writes."""
 import hashlib
 import json
+import re
 import uuid
 from pathlib import Path
 
+from app.hybrid_index import BM25Index, DEFAULT_VECTOR_PREFIX, PersistentVectorIndex
 from app.ingestion import now
 from app.job_schemas import Job
 
 CATALOGUE_PATH = Path(__file__).resolve().parents[1] / "catalogue" / "jobs.v1.json"
+_CITY_SUFFIX_RE = re.compile(r"(?:特别行政区|壮族自治区|回族自治区|维吾尔自治区|自治区|[市省])$")
+
+
+def normalize_city(city: str) -> str:
+    return _CITY_SUFFIX_RE.sub("", city.strip())
 
 
 def test_ready(job):
@@ -25,6 +32,29 @@ class JobRepository:
         self.jobs = {job.job_id: job for job in jobs}
         if len(self.jobs) != len(jobs):
             raise ValueError("duplicate catalogue job_id")
+        # 启动期预计算序列化字典与标准化城市集合，避免 3,000+ 岗位推荐时重复 model_dump 与字符串处理
+        self.job_dicts = {job.job_id: job.model_dump(mode="json") for job in jobs}
+        self._normalized_cities = {
+            job.job_id: {normalize_city(c) for c in job.cities if c.strip()}
+            for job in jobs
+        }
+        self.bm25_index = BM25Index.build({
+            job.job_id: f"{job.title}\n{job.company}\n{job.jd_text}"
+            for job in jobs
+        })
+        self.vector_index = (
+            PersistentVectorIndex.load(DEFAULT_VECTOR_PREFIX)
+            if Path(path).resolve() == CATALOGUE_PATH.resolve()
+            else PersistentVectorIndex()
+        )
+        self._fingerprints = {}
+
+    def job_dict(self, job_id):
+        cached = self.job_dicts.get(job_id)
+        if cached is not None:
+            return cached
+        job = self.jobs.get(job_id)
+        return job.model_dump(mode="json") if job is not None else None
 
     def list(self, category=None, education=None, application_status=None, page=1, page_size=20):
         items = sorted((job for job in self.jobs.values()
@@ -45,10 +75,11 @@ class JobRepository:
                     items=items[(page - 1) * page_size:page * page_size])
 
     def recommendation_candidates(self, category=None, city=None):
+        target_city = normalize_city(city) if city else None
         return [job for job in self.jobs.values()
                 if (job.application_status == "open" or test_ready(job))
                 and (category is None or job.category == category)
-                and (city is None or city in job.cities)]
+                and (target_city is None or city in job.cities or target_city in self._normalized_cities.get(job.job_id, ()))]
 
     def resume(self, identifier):
         return self.store.get("resumes", identifier)
@@ -61,18 +92,31 @@ class JobRepository:
         canonical = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
         fingerprint = hashlib.sha256(canonical.encode()).hexdigest()
         payload = {**payload, "fingerprint": fingerprint}
-        # Atomic even when two requests arrive together. No new tables/indexes required.
+        # Atomic even when two requests arrive together. No new tables required.
         with self.store.connect() as db:
             db.execute("BEGIN IMMEDIATE")
+            cached_id = self._fingerprints.get(fingerprint)
+            if cached_id:
+                row = db.execute(
+                    "SELECT id,status,payload FROM tasks WHERE id=? AND kind='job_match'",
+                    (cached_id,),
+                ).fetchone()
+                if row and row["status"] in {"queued", "running", "succeeded"}:
+                    existing = json.loads(row["payload"])
+                    if existing.get("fingerprint") == fingerprint and existing.get("embedding_status") != "degraded":
+                        return row["id"], False
+                self._fingerprints.pop(fingerprint, None)
             for row in db.execute("SELECT id,payload FROM tasks WHERE kind='job_match' "
                                   "AND status IN ('queued','running','succeeded')"):
                 existing = json.loads(row["payload"])
                 if existing.get("fingerprint") == fingerprint and existing.get("embedding_status") != "degraded":
+                    self._fingerprints[fingerprint] = row["id"]
                     return row["id"], False
             identifier = uuid.uuid4().hex
             db.execute("INSERT INTO tasks (id,kind,status,stage,payload,created_at,updated_at) "
                        "VALUES (?,'job_match','queued','等待岗位匹配',?,?,?)",
                        (identifier, json.dumps(payload, ensure_ascii=False), now(), now()))
+            self._fingerprints[fingerprint] = identifier
         return identifier, True
 
     def update(self, identifier, **fields):
