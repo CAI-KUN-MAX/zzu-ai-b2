@@ -10,7 +10,6 @@ import { JobCarousel } from "./components/JobCarousel";
 import { JobJdDialog } from "./components/JobJdDialog";
 import { JobMatchPage, type JobMatchDraft } from "./components/JobMatchPage";
 import { JobResultPage } from "./components/JobResultPage";
-import { AuthDialog } from "./components/AuthDialog";
 import { OfferMark } from "./components/icons";
 import { useTask } from "./lib/useTask";
 import {
@@ -69,8 +68,6 @@ function clearHash() {
 
 export default function App() {
   const auth = useAuth();
-  const [authDialog, setAuthDialog] = useState<"login" | "register" | null>(null);
-  const [authActionError, setAuthActionError] = useState<string | null>(null);
   const [lastMatch, setLastMatch] = useState<MatchRecord | null>(null);
   const [view, setView] = useState<View>({ name: "home" });
   const [interviewOpen, setInterviewOpen] = useState(false);
@@ -282,17 +279,6 @@ export default function App() {
     setView({ name: "job" });
   }
 
-  /** 身份变了就整页重载：内存里的简历、匹配、会话都要按新身份重来 */
-  async function handleLogout() {
-    if (authActionError) setAuthActionError(null);
-    try {
-      await auth.logout();
-      window.location.reload();
-    } catch (err) {
-      setAuthActionError(err instanceof Error ? err.message : "退出失败，请稍后再试");
-    }
-  }
-
   function handleReset() {
     clearHash();
     setView({ name: "job" });
@@ -313,37 +299,14 @@ export default function App() {
             <button className={view.name === "records" ? "active" : ""} onClick={() => { clearHash(); setView({ name: "records" }); }}><span>▤</span>记录</button>
           </nav>
           <div className="offer-sidebar-note">
-            {auth.status === "authenticated"
-              ? "记录跟随账号，换设备登录也能看到。"
-              : "游客历史可在当前浏览器回看；清除 Cookie 后可能无法找回。"}
+            历史记录保存在当前浏览器中，清除 Cookie 后可能无法找回。
           </div>
         </aside>
         <div className="offer-content">
           <header className="offer-topbar">
             <span>简历与岗位匹配</span>
             <span className="topbar-account">
-              {auth.status === "loading" ? (
-                <span className="topbar-hint">正在确认登录状态…</span>
-              ) : auth.status === "error" ? (
-                <button type="button" className="topbar-link" onClick={() => void auth.refresh()}>
-                  身份确认失败，重试
-                </button>
-              ) : auth.status === "authenticated" && auth.user ? (
-                <>
-                  <span className="topbar-user" title={auth.user.username}>
-                    <i>{auth.user.username.slice(0, 1).toUpperCase()}</i>
-                    {auth.user.username}
-                  </span>
-                  <button type="button" className="topbar-link" onClick={() => void handleLogout()}>退出</button>
-                </>
-              ) : (
-                <>
-                  {IS_MOCK_MODE ? <span className="topbar-hint">演示数据</span> : null}
-                  <button type="button" className="topbar-link" onClick={() => setAuthDialog("login")}>
-                    登录 / 注册
-                  </button>
-                </>
-              )}
+              {IS_MOCK_MODE ? <span className="topbar-hint">演示数据</span> : null}
             </span>
           </header>
           {view.name === "home" ? (
@@ -493,18 +456,6 @@ export default function App() {
             selected={draftRef.current.selected.includes(homeJdJob.job_id)}
             onToggle={() => toggleHomeJob(homeJdJob.job_id)}
             onClose={() => setHomeJdJob(null)}
-          />
-        ) : null}
-        {authDialog ? (
-          <AuthDialog
-            initialMode={authDialog}
-            onLogin={auth.login}
-            onRegister={auth.register}
-            onClose={() => setAuthDialog(null)}
-            onSuccess={() => {
-              setAuthDialog(null);
-              window.location.reload();
-            }}
           />
         ) : null}
         <div className="offer-mobile-nav" aria-label="移动导航">

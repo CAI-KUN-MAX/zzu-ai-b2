@@ -102,7 +102,7 @@ export function HistoryPage({ authenticated, onOpenMatch, onUseResume }: History
     <main className="offer-picker min-w-0 [overflow-wrap:anywhere]">
       <div className="picker-title">
         <div><span className="offer-eyebrow">YOUR ACTIVITY</span><h1>历史记录</h1>
-          <p>{authenticated ? "查看当前账号保存的简历、岗位匹配和模拟面试记录。" : "查看当前游客的历史记录。清除浏览器 Cookie 后，可能无法找回游客记录。"}</p>
+          <p>查看当前浏览器保存的简历、岗位匹配和模拟面试记录；清除 Cookie 后可能无法找回。</p>
         </div>
         <button type="button" className="picker-last" onClick={() => setAttempt(value => value + 1)} disabled={loading}>刷新记录</button>
       </div>
