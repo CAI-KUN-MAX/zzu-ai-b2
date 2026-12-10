@@ -245,6 +245,15 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.create.await_count, 2)
         self.assertEqual([h.evidence for h in report.highlights], ["熟悉Python和MySQL"])
 
+    async def test_slow_first_attempt_rescues_verified_items_without_timeout_retry(self):
+        data = valid_data()
+        data["highlights"].append({"title": "改写的亮点", "evidence": "精通Python与MySQL", "source": "resume"})
+        self.create.return_value = completion(json.dumps(data))
+        with patch.object(module, "MIN_RETRY_BUDGET", module.TOTAL_TIMEOUT + 1):
+            report = await module.diagnose(PAYLOAD)
+        self.assertEqual(self.create.await_count, 1)
+        self.assertEqual([h.evidence for h in report.highlights], ["熟悉Python和MySQL"])
+
     async def test_deterministic_and_timeouts(self):
         self.create.return_value = completion(json.dumps(valid_data()))
         await module.diagnose(PAYLOAD)

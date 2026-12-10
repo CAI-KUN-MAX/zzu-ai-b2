@@ -26,6 +26,8 @@ MODEL = os.getenv("DIAGNOSE_MODEL", "glm-4-flash").strip() or "glm-4-flash"
 # 前端 VITE_API_TIMEOUT 与 Nginx proxy_read_timeout 都要大于 TOTAL_TIMEOUT
 TOTAL_TIMEOUT = 75
 CALL_TIMEOUT = 50.0
+# 第一次已耗时较长、剩余预算不足以完成第二次完整生成时，直接用 lenient 规则挽救已核对的条目，避免白白拖到 75 秒超时
+MIN_RETRY_BUDGET = 40.0
 # 报告 JSON 实测 1000 token 以内，上限调低以缩短生成时间
 MAX_TOKENS = 2048
 # 第一次关闭采样保证分数稳定；修复重试开启采样，否则同一输入每次得到同一份不合格输出
@@ -447,7 +449,33 @@ async def diagnose(payload: DiagnoseRequest):
                                                     repair_presentation=True)
                             except (ValueError, KeyError, TypeError) as repair_error:
                                 validation_error = repair_error
-                        logger.warning("diagnose request_id=%s category=invalid_output attempt=%s", request_id, attempt)
+                        elapsed_s = time.monotonic() - start_time
+                        remaining_s = TOTAL_TIMEOUT - elapsed_s
+                        if (
+                            attempt == 1
+                            and remaining_s < MIN_RETRY_BUDGET
+                            and response.choices
+                            and response.choices[0].finish_reason == "stop"
+                        ):
+                            try:
+                                rescued = parse_report(
+                                    response.choices[0].message.content,
+                                    payload,
+                                    request_id,
+                                    int(elapsed_s * 1000),
+                                    lenient=True,
+                                )
+                                logger.info(
+                                    "diagnose request_id=%s category=lenient_rescue model=%s elapsed_ms=%s",
+                                    request_id, MODEL, int(elapsed_s * 1000),
+                                )
+                                return rescued
+                            except (ValueError, KeyError, TypeError):
+                                pass
+                        logger.warning(
+                            "diagnose request_id=%s category=invalid_output attempt=%s elapsed_ms=%s err=%s",
+                            request_id, attempt, int(elapsed_s * 1000), type(validation_error).__name__,
+                        )
                         if attempt == 2:
                             raise
                         feedback = str(validation_error) if type(validation_error) is ValueError else "检查字段类型、枚举和必填字段"
