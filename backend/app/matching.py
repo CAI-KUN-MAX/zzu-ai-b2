@@ -296,7 +296,7 @@ class MatchJobs:
     def __init__(self, store):
         self.store = store
         self.jobs = set()
-        self.llm_gate = asyncio.Semaphore(max(1, min(8, int(os.getenv("MATCH_CONCURRENCY", "4")))))
+        self.llm_gate = asyncio.Semaphore(max(1, min(8, int(os.getenv("MATCH_CONCURRENCY", "3")))))
         self.embed_gate = asyncio.Semaphore(4)
         self.task_gate = asyncio.Semaphore(2)
         self.inflight = {}

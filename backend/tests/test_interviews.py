@@ -540,6 +540,36 @@ class InterviewTests(unittest.TestCase):
         self.assert_error(response, 500, "INTERVIEW_FAILED")
         self.assertNotIn("PRIVATE", response.text)
 
+    def test_repeated_create_passes_previous_questions_and_rotates_anchor(self):
+        seen_payloads = []
+        counter = 0
+
+        async def varying(**kwargs):
+            nonlocal counter
+            counter += 1
+            payload = json.loads(kwargs["messages"][1]["content"])
+            seen_payloads.append((kwargs["messages"][0]["content"], payload))
+            return completion({
+                "question": {
+                    "text": f"第{counter}场首题：围绕项目与接口设计展开讨论。",
+                    "focus": "项目设计",
+                    "evidence_refs": ["r0"],
+                }
+            })
+
+        self.model.chat.completions.create.side_effect = varying
+        first = self.create()
+        second = self.create()
+        third = self.create()
+        self.assertNotEqual(first["question"]["text"], second["question"]["text"])
+        self.assertNotIn("avoid_first_questions", seen_payloads[0][1])
+        self.assertEqual(seen_payloads[1][1]["avoid_first_questions"], [first["question"]["text"]])
+        self.assertIn(first["question"]["text"], seen_payloads[2][1]["avoid_first_questions"])
+        self.assertIn(second["question"]["text"], seen_payloads[2][1]["avoid_first_questions"])
+        self.assertNotEqual(seen_payloads[1][1]["suggested_focus"], seen_payloads[2][1]["suggested_focus"])
+        self.assertNotEqual(seen_payloads[1][1]["suggested_anchor"]["id"], seen_payloads[2][1]["suggested_anchor"]["id"])
+        self.assertIn("avoid_first_questions", seen_payloads[1][0])
+
 
 class InterviewGroundingTests(unittest.TestCase):
     def context(self, action="create", round_number=1):
