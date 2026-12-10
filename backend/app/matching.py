@@ -54,13 +54,39 @@ SKILL_ALIASES = {
 }
 
 
+_ALIAS_PATTERNS = {
+    alias: re.compile(rf"(?<![A-Za-z0-9]){re.escape(alias)}(?![A-Za-z0-9])", re.I)
+    for aliases in SKILL_ALIASES.values()
+    for alias in aliases
+}
+_ALIAS_LOWER = {
+    canonical: tuple((alias, alias.lower(), _ALIAS_PATTERNS[alias]) for alias in aliases)
+    for canonical, aliases in SKILL_ALIASES.items()
+}
+_MULTIWORD_ALIAS_PATTERNS = {
+    alias.casefold(): re.compile(rf"(?<![A-Za-z0-9]){re.escape(alias)}(?![A-Za-z0-9])", re.I)
+    for aliases in SKILL_ALIASES.values()
+    for alias in aliases
+    if " " in alias
+}
+_EDUCATION_PATTERNS = tuple((rank, re.compile(pattern)) for rank, pattern in EDUCATION)
+NEGATION_PREFIX = re.compile(r"(?<!不)(?:没有|缺少|缺乏|不熟悉|不掌握|不会|未使用|未接触|未掌握|未学习|无)")
+
+
 def contains_alias(text, alias):
+    pattern = _ALIAS_PATTERNS.get(alias)
+    if pattern is not None:
+        return pattern.search(text) is not None
     return re.search(rf"(?<![A-Za-z0-9]){re.escape(alias)}(?![A-Za-z0-9])", text, re.I) is not None
 
 
 def skill_aliases_in(text):
-    return {canonical for canonical, aliases in SKILL_ALIASES.items()
-            if any(contains_alias(text, alias) for alias in aliases)}
+    text_lower = text.lower()
+    return {
+        canonical for canonical, entries in _ALIAS_LOWER.items()
+        if any(alias_lower in text_lower and pattern.search(text) is not None
+               for _, alias_lower, pattern in entries)
+    }
 
 
 def is_screening_term(term):
@@ -79,7 +105,11 @@ def jd_terms(text):
         # unrelated requirements (e.g. "user" and "research").
         remainder = clause
         for alias in sorted((item for item in aliases if " " in item), key=len, reverse=True):
-            remainder = re.sub(rf"(?<![A-Za-z0-9]){re.escape(alias)}(?![A-Za-z0-9])", " ", remainder, flags=re.I)
+            pattern = _MULTIWORD_ALIAS_PATTERNS.get(alias)
+            if pattern is not None:
+                remainder = pattern.sub(" ", remainder)
+            else:
+                remainder = re.sub(rf"(?<![A-Za-z0-9]){re.escape(alias)}(?![A-Za-z0-9])", " ", remainder, flags=re.I)
         terms = {term for term in requirement_keywords(remainder) if is_screening_term(term)
                  and term.casefold() not in aliases
                  and not any(term in alias or alias in term for alias in aliases if not alias.isascii())}
@@ -91,7 +121,7 @@ def jd_terms(text):
     return [spelling[key] for key in sorted(counts, key=lambda key: (-counts[key], key))[:40]]
 
 
-def education_score(jd, resume, required_education=None):
+def education_score(jd, resume, required_education=None, *, actual_education=None):
     if required_education is not None:
         if required_education == "不限":
             return 100
@@ -99,11 +129,12 @@ def education_score(jd, resume, required_education=None):
     else:
         if not EDUCATION_REQUIREMENT.search(jd):
             return 100
-        required = [rank for rank, pattern in EDUCATION if re.search(pattern, jd)]
+        required = [rank for rank, pattern in _EDUCATION_PATTERNS if pattern.search(jd)]
     if not required:
         # Certificates/subject requirements cannot be ranked as academic degrees.
         return 100
-    actual = [rank for rank, pattern in EDUCATION if re.search(pattern, resume)]
+    actual = (actual_education if actual_education is not None
+              else [rank for rank, pattern in _EDUCATION_PATTERNS if pattern.search(resume)])
     if not actual:
         return 60
     gap = min(required) - max(actual)
@@ -115,10 +146,21 @@ def profile2gram(text):
     return Counter(normalized[index:index + 2] for index in range(len(normalized) - 1))
 
 
-def cosine(left, right):
-    denominator = math.sqrt(sum(value * value for value in left.values()) *
-                            sum(value * value for value in right.values()))
-    return sum(value * right.get(key, 0) for key, value in left.items()) / denominator if denominator else 0
+def profile_sum_sq(profile):
+    return sum(value * value for value in profile.values())
+
+
+def cosine(left, right, *, left_sum_sq=None, right_sum_sq=None):
+    lsq = profile_sum_sq(left) if left_sum_sq is None else left_sum_sq
+    rsq = profile_sum_sq(right) if right_sum_sq is None else right_sum_sq
+    denominator = math.sqrt(lsq * rsq)
+    if not denominator:
+        return 0
+    if len(left) <= len(right):
+        dot = sum(value * right.get(key, 0) for key, value in left.items())
+    else:
+        dot = sum(value * left.get(key, 0) for key, value in right.items())
+    return dot / denominator
 
 
 def level_fields(score):
@@ -136,31 +178,80 @@ def glued_runs(text):
     return [run for run in GLUED_RUN.findall(text) if len(CASE_SWITCH.findall(run)) >= 3]
 
 
-def keyword_in_resume(term, text, runs):
+def build_resume_context(text):
+    profile = profile2gram(text)
+    return {
+        "text": text,
+        "text_lower": text.lower(),
+        "has_negation": NEGATION_PREFIX.search(text) is not None,
+        "runs": glued_runs(text),
+        "profile": profile,
+        "profile_sum_sq": profile_sum_sq(profile),
+        "actual_education": [rank for rank, pattern in _EDUCATION_PATTERNS if pattern.search(text)],
+        "term_cache": {},
+    }
+
+
+def keyword_in_resume(term, text, runs, *, text_lower=None, has_negation=None):
     candidates = set(SKILL_ALIASES.get(term, (term,)))
     candidates.update(TERM_IMPLICATIONS.get(term.lower(), set()))
+    if text_lower is None:
+        text_lower = text.lower()
+    present = [candidate for candidate in candidates if candidate.lower() in text_lower]
+    if not present:
+        return False
     # Suppress only simple direct negatives. Preserve later affirmative mentions;
     # complex grammar and the separate character-similarity score remain uncertain.
     positive_text = text
-    for candidate in sorted(candidates, key=len, reverse=True):
-        pattern = (rf"(?<!不)(?:没有|缺少|缺乏|不熟悉|不掌握|不会|未使用|未接触|未掌握|未学习|无)"
-                   rf"\s*(?:使用|学习|接触)?\s*(?<![A-Za-z0-9]){re.escape(candidate)}(?![A-Za-z0-9])")
-        positive_text = re.sub(pattern, " ", positive_text, flags=re.I)
+    if has_negation is None:
+        has_negation = NEGATION_PREFIX.search(text) is not None
+    if has_negation:
+        for candidate in sorted(present, key=len, reverse=True):
+            pattern = (rf"(?<!不)(?:没有|缺少|缺乏|不熟悉|不掌握|不会|未使用|未接触|未掌握|未学习|无)"
+                       rf"\s*(?:使用|学习|接触)?\s*(?<![A-Za-z0-9]){re.escape(candidate)}(?![A-Za-z0-9])")
+            positive_text = re.sub(pattern, " ", positive_text, flags=re.I)
     if term in SKILL_ALIASES:
         return any(contains_alias(positive_text, alias) for alias in SKILL_ALIASES[term])
     if keyword_in_text(term, positive_text):
         return True
     # 粘连串里按原大小写精确查找，至少 3 个字符，减少误命中
-    return len(term) >= 3 and term.isascii() and any(term in run for run in glued_runs(positive_text))
+    if len(term) >= 3 and term.isascii():
+        active_runs = runs if positive_text is text else glued_runs(positive_text)
+        return any(term in run for run in active_runs)
+    return False
 
 
-def score_resume(jd, row, terms, jd_profile, required_education=None):
-    runs = glued_runs(row["text"])
-    matched = [term for term in terms if keyword_in_resume(term, row["text"], runs)]
-    missing = [term for term in terms if term not in matched]
+def score_resume(jd, row, terms, jd_profile, required_education=None, *, resume_ctx=None, jd_sum_sq=None):
+    text = row["text"]
+    if resume_ctx is not None:
+        runs = resume_ctx["runs"]
+        text_lower = resume_ctx["text_lower"]
+        has_negation = resume_ctx["has_negation"]
+        term_cache = resume_ctx["term_cache"]
+        matched = []
+        missing = []
+        for term in terms:
+            hit = term_cache.get(term)
+            if hit is None:
+                hit = keyword_in_resume(term, text, runs, text_lower=text_lower, has_negation=has_negation)
+                term_cache[term] = hit
+            if hit:
+                matched.append(term)
+            else:
+                missing.append(term)
+        similarity = cosine(jd_profile, resume_ctx["profile"],
+                            left_sum_sq=jd_sum_sq, right_sum_sq=resume_ctx["profile_sum_sq"]) * 100
+        education = education_score(jd, text, required_education, actual_education=resume_ctx["actual_education"])
+    else:
+        runs = glued_runs(text)
+        text_lower = text.lower()
+        has_negation = NEGATION_PREFIX.search(text) is not None
+        matched = [term for term in terms
+                   if keyword_in_resume(term, text, runs, text_lower=text_lower, has_negation=has_negation)]
+        missing = [term for term in terms if term not in matched]
+        similarity = cosine(jd_profile, profile2gram(text), left_sum_sq=jd_sum_sq) * 100
+        education = education_score(jd, text, required_education)
     skill = min(1, len(matched) / min(max(len(terms), 1), 15)) * 100
-    similarity = cosine(jd_profile, profile2gram(row["text"])) * 100
-    education = education_score(jd, row["text"], required_education)
     score = round(.55 * skill + .30 * similarity + .15 * education)
     return dict(resume_id=row["id"], name=row["name"], score=score, **level_fields(score),
                 stage1_score=score, matched=matched, missing=missing, reason=None, degraded=True,
@@ -205,7 +296,8 @@ class MatchJobs:
     def __init__(self, store):
         self.store = store
         self.jobs = set()
-        self.llm_gate = asyncio.Semaphore(max(1, min(3, int(os.getenv("MATCH_CONCURRENCY", "3")))))
+        self.llm_gate = asyncio.Semaphore(max(1, min(8, int(os.getenv("MATCH_CONCURRENCY", "4")))))
+        self.embed_gate = asyncio.Semaphore(4)
         self.task_gate = asyncio.Semaphore(2)
         self.inflight = {}
 

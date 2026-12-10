@@ -35,7 +35,7 @@ def combine(vectors, lengths):
     return [x / norm for x in result]
 
 
-async def _encode_texts(texts, gate, *, usage=None, batch_size=BATCH_SIZE):
+async def _encode_texts(texts, gate, *, usage=None, batch_size=BATCH_SIZE, timeout=TIMEOUT):
     groups = [chunks(text) for text in texts]
     flat = [chunk for group in groups for chunk in group]
     if not all(groups) or len(flat) > MAX_CHUNKS:
@@ -44,9 +44,9 @@ async def _encode_texts(texts, gate, *, usage=None, batch_size=BATCH_SIZE):
     if not key:
         raise EmbeddingError("authentication_failed")
     try:
-        async with asyncio.timeout(TIMEOUT):
+        async with asyncio.timeout(timeout):
             async with gate:
-                async with AsyncOpenAI(api_key=key, base_url=BASE_URL, timeout=TIMEOUT, max_retries=0) as client:
+                async with AsyncOpenAI(api_key=key, base_url=BASE_URL, timeout=timeout, max_retries=0) as client:
                     vectors = []
                     for offset in range(0, len(flat), batch_size):
                         batch = flat[offset:offset + batch_size]
@@ -86,8 +86,8 @@ async def _encode_texts(texts, gate, *, usage=None, batch_size=BATCH_SIZE):
         raise EmbeddingError("unavailable") from None
 
 
-async def embed_single(text, gate, *, usage=None, batch_size=BATCH_SIZE):
-    return (await _encode_texts([text], gate, usage=usage, batch_size=batch_size))[0]
+async def embed_single(text, gate, *, usage=None, batch_size=BATCH_SIZE, timeout=TIMEOUT):
+    return (await _encode_texts([text], gate, usage=usage, batch_size=batch_size, timeout=timeout))[0]
 
 
 async def similarities(resume, jobs, gate, *, usage=None, batch_size=BATCH_SIZE, vector_index=None):

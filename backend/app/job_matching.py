@@ -22,6 +22,7 @@ SCORING_VERSION = "job-ranking-v12"
 # 单独出现时区分度低；不排除“可用性测试”等具体复合技能。
 GENERIC_JOB_TERMS = frozenset({"原型", "文档", "流程", "测试", "验证"})
 RECOMMENDATION_RESULT_LIMIT = 8
+RECALL_EMBEDDING_TIMEOUT = 8
 ITEM_TIMEOUT = 90
 TOTAL_TIMEOUT = 165
 
@@ -41,6 +42,10 @@ INTENT_DIRECTIONS = (
     (r"产品经理", r"产品经理", False),
     (r"软件测试|测试工程师", r"软件测试|测试工程师", False),
 )
+_COMPILED_INTENT_DIRECTIONS = tuple(
+    (re.compile(intent_pat, re.I), re.compile(job_pat, re.I), search_jd)
+    for intent_pat, job_pat, search_jd in INTENT_DIRECTIONS
+)
 
 
 def explicit_intentions(text):
@@ -58,14 +63,27 @@ def explicit_intentions(text):
     return values
 
 
-def intent_bonus(resume_text, job):
+def _active_intent_patterns(resume_text):
     intentions = explicit_intentions(resume_text)
-    for intent_pattern, job_pattern, search_jd in INTENT_DIRECTIONS:
-        if any(re.search(intent_pattern, value, re.I) for value in intentions):
-            source = job["title"] + (" " + job["jd_text"] if search_jd else "")
-            if re.search(job_pattern, source, re.I):
-                return 20
+    if not intentions:
+        return ()
+    return tuple(
+        (job_pat, search_jd)
+        for intent_pat, job_pat, search_jd in _COMPILED_INTENT_DIRECTIONS
+        if any(intent_pat.search(value) for value in intentions)
+    )
+
+
+def _intent_bonus_from_patterns(active_patterns, job):
+    for job_pat, search_jd in active_patterns:
+        source = job["title"] + (" " + job["jd_text"] if search_jd else "")
+        if job_pat.search(source):
+            return 20
     return 0
+
+
+def intent_bonus(resume_text, job):
+    return _intent_bonus_from_patterns(_active_intent_patterns(resume_text), job)
 
 
 def finish_unresolved(items, error):
@@ -79,7 +97,7 @@ def finish_unresolved(items, error):
                         analysis_error=error, analysis_finished_at=finished.isoformat(), analysis_elapsed_ms=elapsed)
 
 
-_JD_FEATURE_CACHE: dict[str, tuple[list[str], dict[str, int]]] = {}
+_JD_FEATURE_CACHE: dict[str, tuple[list[str], dict[str, int], int]] = {}
 
 
 def _jd_features(jd: str):
@@ -88,18 +106,26 @@ def _jd_features(jd: str):
         return cached
     terms = [term for term in matching.jd_terms(jd) if term not in GENERIC_JOB_TERMS]
     profile = matching.profile2gram(jd)
+    sum_sq = matching.profile_sum_sq(profile)
     if len(_JD_FEATURE_CACHE) < 10000:
-        _JD_FEATURE_CACHE[jd] = (terms, profile)
-    return terms, profile
+        _JD_FEATURE_CACHE[jd] = (terms, profile, sum_sq)
+    return terms, profile, sum_sq
 
 
 def base_scores(resume, jobs, recommendation=False):
+    resume_ctx = matching.build_resume_context(resume["text"])
+    active_intents = _active_intent_patterns(resume["text"]) if recommendation else ()
     items = []
     for job in jobs:
         jd = job["jd_text"]
-        terms, profile = _jd_features(jd)
-        item = matching.score_resume(jd, resume, terms, profile, required_education=job["education"])
-        bonus = min(100 - item["score"], intent_bonus(resume["text"], job)) if recommendation else 0
+        terms, profile, sum_sq = _jd_features(jd)
+        item = matching.score_resume(
+            jd, resume, terms, profile,
+            required_education=job["education"],
+            resume_ctx=resume_ctx,
+            jd_sum_sq=sum_sq,
+        )
+        bonus = min(100 - item["score"], _intent_bonus_from_patterns(active_intents, job)) if active_intents else 0
         item["score"] += bonus
         item["stage1_score"] = item["score"]
         item.update(matching.level_fields(item["score"]))
@@ -152,13 +178,18 @@ class JobMatchService:
                 fail(409, "JOB_NOT_OPEN", "岗位已关闭或岗位信息不完整")
             job_dict_fn = getattr(self.repository, "job_dict", None)
             jobs.append(job_dict_fn(identifier) if job_dict_fn else job.model_dump(mode="json"))
+        default_top_k = max(0, min(8, int(os.getenv("MATCH_LLM_TOP_K", "8"))))
+        rec_top_k_env = os.getenv("RECOMMENDATION_LLM_TOP_K")
+        top_k = (max(0, min(8, int(rec_top_k_env)))
+                 if recommendation and rec_top_k_env is not None and rec_top_k_env.strip()
+                 else default_top_k)
         # Snapshots are deliberately stored, unlike the older HR-facing match task.
         snapshot = dict(owner=owner, resume_id=row["id"], resume_text=row["text"], jobs=jobs,
                         recommendation=recommendation,
                         **({"recommendation_result_limit": RECOMMENDATION_RESULT_LIMIT} if recommendation else {}),
                         scoring_version=SCORING_VERSION, prompt_version=matching.PROMPT_VERSION,
                         system_prompt_hash=hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest(),
-                        top_k=max(0, min(8, int(os.getenv("MATCH_LLM_TOP_K", "8")))),
+                        top_k=top_k,
                         embedding_enabled=os.getenv("JOB_EMBEDDING_ENABLED", "false").lower() == "true",
                         embedding_model=job_embedding.MODEL,
                         embedding_dimensions=job_embedding.DIMENSIONS,
@@ -200,7 +231,10 @@ class JobMatchService:
                     and getattr(vector_index, "available", False)
                 ):
                     try:
-                        resume_vec = await job_embedding.embed_single(row["text"], self.match_jobs.llm_gate)
+                        recall_gate = getattr(self.match_jobs, "embed_gate", None) or self.match_jobs.llm_gate
+                        resume_vec = await job_embedding.embed_single(
+                            row["text"], recall_gate, timeout=RECALL_EMBEDDING_TIMEOUT
+                        )
                         vec_hits = await asyncio.to_thread(vector_index.search, resume_vec, candidate_id_set, 60)
                         if vec_hits:
                             rankings.append([jid for jid, _ in vec_hits])

@@ -2,6 +2,7 @@
 import hashlib
 import json
 import re
+import sqlite3
 import uuid
 from pathlib import Path
 
@@ -106,8 +107,19 @@ class JobRepository:
                     if existing.get("fingerprint") == fingerprint and existing.get("embedding_status") != "degraded":
                         return row["id"], False
                 self._fingerprints.pop(fingerprint, None)
-            for row in db.execute("SELECT id,payload FROM tasks WHERE kind='job_match' "
-                                  "AND status IN ('queued','running','succeeded')"):
+            try:
+                rows = db.execute(
+                    "SELECT id,payload FROM tasks WHERE kind='job_match' "
+                    "AND status IN ('queued','running','succeeded') "
+                    "AND json_extract(payload, '$.fingerprint') = ?",
+                    (fingerprint,),
+                )
+            except sqlite3.OperationalError:
+                rows = db.execute(
+                    "SELECT id,payload FROM tasks WHERE kind='job_match' "
+                    "AND status IN ('queued','running','succeeded')"
+                )
+            for row in rows:
                 existing = json.loads(row["payload"])
                 if existing.get("fingerprint") == fingerprint and existing.get("embedding_status") != "degraded":
                     self._fingerprints[fingerprint] = row["id"]
