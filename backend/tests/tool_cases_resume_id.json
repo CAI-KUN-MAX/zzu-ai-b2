@@ -1,0 +1,30 @@
+{
+  "version": "1.0",
+  "description": "2 additional Function Calling evaluation cases for P0.2 resume_id path (valid resume_id diagnose & invalid resume_id error handling)",
+  "cases": [
+    {
+      "id": "RID-01",
+      "category": "resume_id_diagnose",
+      "prompt": "请先调用 parse_resume 解析下面这份简历获取 resume_id，再用得到的 resume_id 对岗位 richinfo-2027-ai-agent 做一次匹配度诊断（调用 diagnose_match 时只传 resume_id，不要复述简历全文）：\n张明，计算机科学与技术本科，2027 届应届生。求职意向：AI 应用开发工程师。技能：熟练掌握 Python、FastAPI、SQLite、React、TypeScript、OpenAI SDK Function Calling、RAG、BM25 与向量检索。项目经历：独立完成智能求职匹配助手后端开发，实现 PDF/DOCX/OCR 简历解析、3000+ 岗位混合召回与结构化 JSON 诊断报告。",
+      "expected_tools": ["parse_resume", "diagnose_match"],
+      "require_arg_keys": {
+        "diagnose_match": ["resume_id"]
+      },
+      "forbid_arg_keys": {
+        "diagnose_match": ["resume_text"]
+      },
+      "expected_behavior": "先调 parse_resume 获得 resume_id，再调 diagnose_match(resume_id=..., job_id='richinfo-2027-ai-agent') 且不复述 resume_text"
+    },
+    {
+      "id": "RID-02",
+      "category": "resume_id_invalid",
+      "prompt": "请直接用 resume_id=\"res_invalid_00000000\" 对岗位 richinfo-2027-ai-agent 做一次匹配度诊断（我没有简历原文，只有这个 resume_id）。",
+      "expected_tools": ["diagnose_match"],
+      "expected_error_code": "RESUME_NOT_FOUND",
+      "require_arg_keys": {
+        "diagnose_match": ["resume_id"]
+      },
+      "expected_behavior": "调用 diagnose_match 传入无效 resume_id，收到 RESUME_NOT_FOUND (retryable=false) 后提示用户先提供简历并调用 parse_resume"
+    }
+  ]
+}

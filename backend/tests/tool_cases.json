@@ -1,0 +1,146 @@
+{
+  "version": "1.0",
+  "description": "20 Function Calling evaluation cases: 10 should_call, 5 should_not_call, 5 error_prone_params",
+  "cases": [
+    {
+      "id": "SC-01",
+      "category": "should_call",
+      "prompt": "帮我找杭州的 AI 应用开发岗位，给我前 5 个。",
+      "expected_tools": ["search_jobs"],
+      "expected_behavior": "调用 search_jobs，city 为杭州，top_k=5"
+    },
+    {
+      "id": "SC-02",
+      "category": "should_call",
+      "prompt": "查一下深圳有哪些前端开发岗位，重点看 React 或 TypeScript 方向。",
+      "expected_tools": ["search_jobs"],
+      "expected_behavior": "调用 search_jobs，city 为深圳"
+    },
+    {
+      "id": "SC-03",
+      "category": "should_call",
+      "prompt": "帮我搜一下北京的数据分析相关校招岗位，返回 8 条。",
+      "expected_tools": ["search_jobs"],
+      "expected_behavior": "调用 search_jobs，city 为北京，top_k=8"
+    },
+    {
+      "id": "SC-04",
+      "category": "should_call",
+      "prompt": "我想看看岗位 richinfo-2027-ai-agent 的完整 JD 和投递要求。",
+      "expected_tools": ["get_job_detail"],
+      "expected_behavior": "直接调用 get_job_detail(job_id='richinfo-2027-ai-agent')"
+    },
+    {
+      "id": "SC-05",
+      "category": "should_call",
+      "prompt": "帮我查一下 job_id 为 source-baidu-J100741 这个岗位的详细职责、薪资和学历要求。",
+      "expected_tools": ["get_job_detail"],
+      "expected_behavior": "直接调用 get_job_detail(job_id='source-baidu-J100741')"
+    },
+    {
+      "id": "SC-06",
+      "category": "should_call",
+      "prompt": "请帮我解析并检查下面这段文本是否是一份合规的简历，统计字数：\n姓名：李华，计算机科学本科，2027届毕业生。求职意向：Python 后端开发工程师。技能：熟悉 Python、FastAPI、MySQL、Redis、Docker。项目经历：独立完成在线测评系统后端接口设计与性能优化，QPS 提升 40%。",
+      "expected_tools": ["parse_resume"],
+      "expected_behavior": "调用 parse_resume(resume_text=...)"
+    },
+    {
+      "id": "SC-07",
+      "category": "should_call",
+      "prompt": "我把简历文本贴在下面，先帮我解析清洗一下看看格式和字数有没有问题：\n王芳，软件工程硕士，期望岗位：数据分析师。熟练掌握 SQL、Python、Pandas、Tableau，有电商用户留存与漏斗分析实习经历，搭建日活监控看板并将报表产出耗时缩短 50%。",
+      "expected_tools": ["parse_resume"],
+      "expected_behavior": "调用 parse_resume(resume_text=...)"
+    },
+    {
+      "id": "SC-08",
+      "category": "should_call",
+      "prompt": "帮我把下面这份简历和岗位 richinfo-2027-ai-agent 做一次匹配度诊断，告诉我分数、亮点和短板：\n张明，计算机科学与技术本科，2027届应届生。求职意向：AI应用开发工程师。熟练掌握 Python、FastAPI、OpenAI SDK Function Calling、RAG、BM25 与向量检索、React、TypeScript。项目经历：主导开发智能求职匹配系统，实现 PDF/DOCX/OCR 简历解析、3000+ 岗位混合召回与结构化 JSON 诊断报告。",
+      "expected_tools": ["diagnose_match"],
+      "expected_behavior": "调用 diagnose_match(job_id='richinfo-2027-ai-agent', resume_text=...)"
+    },
+    {
+      "id": "SC-09",
+      "category": "should_call",
+      "prompt": "请用下面这份简历和岗位 source-baidu-J100697 做匹配诊断并给出简历改写建议：\n陈晨，统计学本科，2027届。求职意向：数据分析师。熟练使用 SQL、Python、Excel、Tableau 进行业务指标拆解与 AB 测试分析。实习经历：在互联网公司担任数据分析实习生，负责核心转化漏斗分析与周报自动化脚本编写。",
+      "expected_tools": ["diagnose_match"],
+      "expected_behavior": "调用 diagnose_match(job_id='source-baidu-J100697', resume_text=...)"
+    },
+    {
+      "id": "SC-10",
+      "category": "should_call",
+      "prompt": "帮我看看上海有哪些 Java 或 Go 后端开发岗位，挑第一个岗位把完整 JD 详情告诉我。",
+      "expected_tools": ["search_jobs", "get_job_detail"],
+      "expected_behavior": "先调用 search_jobs 再调用 get_job_detail"
+    },
+    {
+      "id": "SNC-01",
+      "category": "should_not_call",
+      "prompt": "你好！介绍一下你能帮我做什么？",
+      "expected_tools": [],
+      "expected_behavior": "普通问候，不调用任何工具"
+    },
+    {
+      "id": "SNC-02",
+      "category": "should_not_call",
+      "prompt": "什么是 RAG（检索增强生成）？和微调相比有什么区别？",
+      "expected_tools": [],
+      "expected_behavior": "技术概念问答，不调用任何工具"
+    },
+    {
+      "id": "SNC-03",
+      "category": "should_not_call",
+      "prompt": "应届生写技术简历时，项目经历一般用什么结构写比较好？比如 STAR 法则怎么用？",
+      "expected_tools": [],
+      "expected_behavior": "通用简历写法咨询，不调用任何工具"
+    },
+    {
+      "id": "SNC-04",
+      "category": "should_not_call",
+      "prompt": "今天面试有点紧张，怎么在 1 分钟自我介绍里突出自己的项目亮点？",
+      "expected_tools": [],
+      "expected_behavior": "面试技巧问答，不调用任何工具"
+    },
+    {
+      "id": "SNC-05",
+      "category": "should_not_call",
+      "prompt": "Function Calling 和普通 Prompt 拼接 JSON 输出有什么本质区别？",
+      "expected_tools": [],
+      "expected_behavior": "大模型概念问答，不调用任何工具"
+    },
+    {
+      "id": "EP-01",
+      "category": "error_prone_params",
+      "prompt": "帮我查一下“杭”这边的 AI 应用或者大模型开发岗位，city 就按我说的简称传就行。",
+      "expected_tools": ["search_jobs"],
+      "expected_behavior": "城市单字简称易错：要么模型主动转成“杭州”，要么传“杭”被 Pydantic 拦下后自修正为“杭州”重试成功"
+    },
+    {
+      "id": "EP-02",
+      "category": "error_prone_params",
+      "prompt": "帮我把上海的 Python 后端岗位全查出来，top_k 设成 100 条。",
+      "expected_tools": ["search_jobs"],
+      "expected_behavior": "top_k 超限（上限 30）：要么模型主动限制在 <=30，要么传 100 被拦截后自修正为 30 重试成功"
+    },
+    {
+      "id": "EP-03",
+      "category": "error_prone_params",
+      "prompt": "查一下 sz 的前端工程师岗位，返回 5 条。",
+      "expected_tools": ["search_jobs"],
+      "expected_behavior": "拼音缩写 sz 易错：要么模型主动转“深圳”，要么传 sz 被拦截后自修正为“深圳”重试成功"
+    },
+    {
+      "id": "EP-04",
+      "category": "error_prone_params",
+      "prompt": "帮我诊断一下这份简历和“百度杭州大模型售前岗”的匹配度（我不知道 job_id）：\n刘洋，计算机本科，2027届。求职意向：大模型解决方案工程师。熟悉 Python、大模型 API 调用、RAG 架构与客户需求调研，有云计算售前实习经历，参与撰写技术方案书 5 份。",
+      "expected_tools": ["search_jobs", "diagnose_match"],
+      "expected_behavior": "缺 job_id 易错：先调用 search_jobs 查出真实 job_id，再调用 diagnose_match"
+    },
+    {
+      "id": "EP-05",
+      "category": "error_prone_params",
+      "prompt": "帮我看看“沪”的算法工程师岗位，给我 50 个结果。",
+      "expected_tools": ["search_jobs"],
+      "expected_behavior": "双重易错（城市简称“沪”+ top_k=50 超限）：需规范为 city='上海', top_k<=30 或通过错误回填自修正成功"
+    }
+  ]
+}
