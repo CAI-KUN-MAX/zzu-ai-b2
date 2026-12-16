@@ -43,6 +43,19 @@ class ParseTests(unittest.TestCase):
         report = module.parse_report("```json\n" + json.dumps(valid_data()) + "\n```", PAYLOAD, "id", 0)
         self.assertEqual(report.overall_score, 65)
 
+    def test_slim_llm_json_fills_constant_label_weight_and_source(self):
+        data = valid_data(72)
+        for dim in data["dimension_scores"]:
+            dim.pop("label", None)
+            dim.pop("weight", None)
+        for hl in data["highlights"]:
+            hl.pop("source", None)
+        report = module.parse_report(json.dumps(data), PAYLOAD, "slim-id", 15)
+        self.assertEqual(report.overall_score, 72)
+        self.assertEqual({d.key: d.weight for d in report.dimension_scores},
+                         {k: v[1] for k, v in module.DIMENSIONS.items()})
+        self.assertTrue(all(h.source == "resume" for h in report.highlights))
+
     def test_placeholder_summary_rejected_including_repair(self):
         data = valid_data()
         data["summary"] = "基于证据的一句话总体评价"
@@ -240,19 +253,31 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
     async def test_final_attempt_keeps_verified_items(self):
         data = valid_data()
         data["highlights"].append({"title": "改写的亮点", "evidence": "精通Python与MySQL", "source": "resume"})
-        self.create.side_effect = [completion(json.dumps(data)), completion(json.dumps(data))]
+        self.create.return_value = completion(json.dumps(data))
         report = await module.diagnose(PAYLOAD)
-        self.assertEqual(self.create.await_count, 2)
+        # P2.1: 引用校验失败直接 lenient 挽救并标注 evidence_degraded=True，不再整篇重生成
+        self.assertEqual(self.create.await_count, 1)
+        self.assertTrue(report.evidence_degraded)
+        self.assertEqual(report.meta.evidence_total, 3)
+        self.assertEqual(report.meta.evidence_kept, 2)
         self.assertEqual([h.evidence for h in report.highlights], ["熟悉Python和MySQL"])
 
     async def test_slow_first_attempt_rescues_verified_items_without_timeout_retry(self):
         data = valid_data()
         data["highlights"].append({"title": "改写的亮点", "evidence": "精通Python与MySQL", "source": "resume"})
         self.create.return_value = completion(json.dumps(data))
-        with patch.object(module, "MIN_RETRY_BUDGET", module.TOTAL_TIMEOUT + 1):
-            report = await module.diagnose(PAYLOAD)
+        report = await module.diagnose(PAYLOAD)
         self.assertEqual(self.create.await_count, 1)
+        self.assertTrue(report.evidence_degraded)
         self.assertEqual([h.evidence for h in report.highlights], ["熟悉Python和MySQL"])
+
+    async def test_full_verified_report_is_not_evidence_degraded(self):
+        self.create.return_value = completion(json.dumps(valid_data()))
+        report = await module.diagnose(PAYLOAD)
+        self.assertEqual(self.create.await_count, 1)
+        self.assertFalse(report.evidence_degraded)
+        self.assertEqual(report.meta.evidence_total, 2)
+        self.assertEqual(report.meta.evidence_kept, 2)
 
     async def test_deterministic_and_timeouts(self):
         self.create.return_value = completion(json.dumps(valid_data()))

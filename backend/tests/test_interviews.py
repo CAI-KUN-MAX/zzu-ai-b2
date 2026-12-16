@@ -360,15 +360,16 @@ class InterviewTests(unittest.TestCase):
     def test_timeout_includes_gate_waiting_and_releases_session(self):
         session = self.create()
         gate = app.state.match_jobs.llm_gate
+        capacity = gate._value
         async def acquire_all():
-            for _ in range(3):
+            for _ in range(capacity):
                 await gate.acquire()
         self.http.portal.call(acquire_all)
         try:
             with patch("app.interviews.TOTAL_TIMEOUT", .02):
                 self.assert_error(self.submit(session["interview_id"], session["question"]["id"]), 504, "LLM_TIMEOUT")
         finally:
-            for _ in range(3):
+            for _ in range(capacity):
                 self.http.portal.call(gate.release)
         self.assertEqual(self.state(session["interview_id"])["round"], 1)
         self.assertFalse(app.state.interviews.busy)
@@ -531,7 +532,7 @@ class InterviewTests(unittest.TestCase):
                 if self.http.get("/api/match/" + matched.json()["task_id"]).json()["status"] == "succeeded":
                     break
                 time.sleep(.01)
-        self.assertLessEqual(maximum, 3)
+        self.assertLessEqual(maximum, app.state.match_jobs.llm_gate._value)
         self.assertGreater(maximum, 1)
 
     def test_internal_failures_keep_standard_error_envelope(self):

@@ -30,7 +30,7 @@ class RecommendationCandidatesTests(unittest.TestCase):
             result = service.result("t")
             self.assertEqual(result["status"], "succeeded")
             self.assertEqual(result["items"][0]["job_id"], "job-11")
-            self.assertEqual(len(result["items"]), 8)
+            self.assertEqual(len(result["items"]), 12)
         asyncio.run(check())
 
     def test_explicit_ux_intent_does_not_exclude_unrecognized_candidates(self):
@@ -65,13 +65,13 @@ class RecommendationCandidatesTests(unittest.TestCase):
         self.assertEqual(len(service.create.call_args.args[0].job_ids), 12)
         self.assertTrue(service.create.call_args.kwargs["recommendation"])
 
-        items = [{"job_id": job["job_id"], "analysis_status": "degraded",
-                  "degraded_reason": "ai_disabled"} for job in jobs]
+        items = [{"job_id": f"job-{index:02}", "analysis_status": "degraded",
+                  "degraded_reason": "ai_disabled"} for index in range(25)]
         repository.task.return_value = dict(status="succeeded", stage="完成", progress=100,
             payload=json.dumps({"recommendation": True}), result=json.dumps(items), error=None)
-        self.assertEqual(len(service.result("t")["items"]), 8)
+        self.assertEqual(len(service.result("t")["items"]), 20)
         repository.task.return_value["payload"] = json.dumps({"recommendation": False})
-        self.assertEqual(len(service.result("t")["items"]), 12)
+        self.assertEqual(len(service.result("t")["items"]), 25)
 
     def test_recommend_recall_uses_embed_gate_instead_of_blocked_llm_gate(self):
         import os
@@ -110,7 +110,7 @@ class RecommendationCandidatesTests(unittest.TestCase):
         self.assertEqual(result, {"task_id": "t"})
         self.assertIs(captured["gate"], embed_gate)
         self.assertEqual(captured["timeout"], RECALL_EMBEDDING_TIMEOUT)
-        self.assertEqual(len(service.create.call_args.args[0].job_ids), 30)
+        self.assertEqual(len(service.create.call_args.args[0].job_ids), 20)
 
     def test_base_scores_matches_uncached_score_resume_exactly(self):
         from app import matching

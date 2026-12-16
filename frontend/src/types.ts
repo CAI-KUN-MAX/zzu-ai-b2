@@ -65,6 +65,8 @@ export interface DiagnoseMeta {
   /** mock / real */
   mode: string;
   elapsed_ms: number;
+  evidence_total?: number | null;
+  evidence_kept?: number | null;
 }
 
 /** 响应体 */
@@ -82,6 +84,8 @@ export interface DiagnoseResponse {
   summary: string;
   /** 免责声明，由后端下发，前端原样展示 */
   disclaimer: string;
+  /** 部分引用未通过逐字校验并已剔除时为 true，前端降级展示 */
+  evidence_degraded?: boolean;
   meta: DiagnoseMeta;
 }
 

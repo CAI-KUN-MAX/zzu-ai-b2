@@ -23,8 +23,8 @@ from app.schemas import DiagnoseRequest, DiagnoseResponse
 
 logger = logging.getLogger(__name__)
 report_trace = contextvars.ContextVar("report_trace", default=None)
-PROMPT_VERSION = "screening-v3-skill-evidence"
-LLM_ITEM_TIMEOUT = 90
+PROMPT_VERSION = "screening-v4-p21"
+LLM_ITEM_TIMEOUT = 60
 MATCH_TOTAL_TIMEOUT = 165
 EDUCATION = ((1, r"高中|中专"), (2, r"大专|专科"), (3, r"本科|学士"),
              (4, r"硕士|研究生"), (5, r"博士"))
@@ -296,7 +296,7 @@ class MatchJobs:
     def __init__(self, store):
         self.store = store
         self.jobs = set()
-        self.llm_gate = asyncio.Semaphore(max(1, min(8, int(os.getenv("MATCH_CONCURRENCY", "3")))))
+        self.llm_gate = asyncio.Semaphore(max(1, min(8, int(os.getenv("MATCH_CONCURRENCY", "5")))))
         self.embed_gate = asyncio.Semaphore(4)
         self.task_gate = asyncio.Semaphore(2)
         self.inflight = {}

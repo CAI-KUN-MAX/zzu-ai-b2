@@ -11,24 +11,26 @@ from copy import deepcopy
 from datetime import datetime, timezone
 
 from app import matching, job_embedding, skill_evidence
-from app.hybrid_index import rrf_fuse
+from app.hybrid_index import absolute_cosine_score, rrf_fuse
 from app.job_repository import test_ready
 from app.job_schemas import JobMatchRequest
 from app.routers.diagnose import MAX_TOTAL_CHARS, MIN_CHARS, SYSTEM_PROMPT
 from app.routers.resumes import fail
 
 logger = logging.getLogger(__name__)
-SCORING_VERSION = "job-ranking-v12"
+SCORING_VERSION = "job-ranking-v13"
 # 单独出现时区分度低；不排除“可用性测试”等具体复合技能。
 GENERIC_JOB_TERMS = frozenset({"原型", "文档", "流程", "测试", "验证"})
-RECOMMENDATION_RESULT_LIMIT = 8
+RECOMMENDATION_RECALL_LIMIT = 20
+RECOMMENDATION_RESULT_LIMIT = 20
+RECOMMENDATION_LLM_TOP_K_DEFAULT = 5
 RECALL_EMBEDDING_TIMEOUT = 8
-ITEM_TIMEOUT = 90
+ITEM_TIMEOUT = 60
 TOTAL_TIMEOUT = 165
 
 
 def ranked(items):
-    return sorted(items, key=lambda item: (-item["score"], item["job_id"]))
+    return sorted(items, key=lambda item: (item.get("degraded_reason") == "not_selected", -item["score"], item["job_id"]))
 
 
 # Explicit labelled intentions only. Other fields are not interpreted as preferences.
@@ -157,11 +159,56 @@ def readable_resume(repository, identifier):
     return row
 
 
+def apply_lightweight_recommendation_ranking(items, resume_text, bm25_index):
+    """Two-stage lightweight ranking (BM25 + vector cosine + skill keyword coverage + education).
+
+    No LLM calls. Preserves intent_bonus and keeps manual-match scoring untouched.
+    """
+    if not items:
+        return items
+    candidate_ids = {item["job_id"] for item in items}
+    bm25_scores = bm25_index.score(resume_text, candidate_ids) if bm25_index is not None else {}
+    if not isinstance(bm25_scores, dict):
+        bm25_scores = {}
+    max_bm25 = max(bm25_scores.values()) if bm25_scores else 0.0
+    for item in items:
+        sub_map = {sub["key"]: sub["score"] for sub in item.get("subscores", [])}
+        skill_cov = float(sub_map.get("skill_match", item["stage1_score"]))
+        edu_score = float(sub_map.get("education_match", 100.0))
+        bm25_norm = (100.0 * bm25_scores.get(item["job_id"], 0.0) / max_bm25) if max_bm25 > 0 else 0.0
+        emb_sim = item.get("embedding_similarity")
+        bonus = int(item.get("intent_bonus", 0) or 0)
+        rule_base = max(0.0, float(item.get("rule_score", item["stage1_score"])) - bonus)
+        if emb_sim is not None:
+            vec_score = absolute_cosine_score(float(emb_sim))
+            base = round(0.45 * rule_base + 0.30 * vec_score + 0.25 * bm25_norm)
+        elif max_bm25 > 0:
+            base = round(0.65 * rule_base + 0.35 * bm25_norm)
+        else:
+            continue
+        score = max(0, min(100, base + round(0.5 * bonus)))
+        item["stage1_score"] = score
+        item["score"] = score
+        item.update(matching.level_fields(score))
+    return ranked(items)
+
+
 class JobMatchService:
     def __init__(self, repository, match_jobs):
         self.repository = repository
         self.match_jobs = match_jobs
         self.jobs = set()
+        self._resume_vec_cache: dict[tuple[str, str, int], list[float]] = {}
+
+    def _cache_resume_vec(self, text: str, vec: list[float]) -> None:
+        key = (hashlib.sha256(text.encode("utf-8")).hexdigest(), job_embedding.MODEL, job_embedding.DIMENSIONS)
+        if len(self._resume_vec_cache) >= 128:
+            self._resume_vec_cache.pop(next(iter(self._resume_vec_cache)))
+        self._resume_vec_cache[key] = vec
+
+    def _get_cached_resume_vec(self, text: str) -> list[float] | None:
+        key = (hashlib.sha256(text.encode("utf-8")).hexdigest(), job_embedding.MODEL, job_embedding.DIMENSIONS)
+        return self._resume_vec_cache.get(key)
 
     def create(self, payload, *, recommendation=False, owner=None):
         if not payload.resume_id.strip() or not payload.job_ids or any(not i.strip() for i in payload.job_ids):
@@ -180,9 +227,13 @@ class JobMatchService:
             jobs.append(job_dict_fn(identifier) if job_dict_fn else job.model_dump(mode="json"))
         default_top_k = max(0, min(8, int(os.getenv("MATCH_LLM_TOP_K", "8"))))
         rec_top_k_env = os.getenv("RECOMMENDATION_LLM_TOP_K")
-        top_k = (max(0, min(8, int(rec_top_k_env)))
-                 if recommendation and rec_top_k_env is not None and rec_top_k_env.strip()
-                 else default_top_k)
+        if recommendation:
+            if rec_top_k_env is not None and rec_top_k_env.strip():
+                top_k = max(0, min(8, int(rec_top_k_env)))
+            else:
+                top_k = min(default_top_k, RECOMMENDATION_LLM_TOP_K_DEFAULT)
+        else:
+            top_k = default_top_k
         # Snapshots are deliberately stored, unlike the older HR-facing match task.
         snapshot = dict(owner=owner, resume_id=row["id"], resume_text=row["text"], jobs=jobs,
                         recommendation=recommendation,
@@ -214,8 +265,8 @@ class JobMatchService:
             for job in candidates
         ]
         scored = await asyncio.to_thread(base_scores, dict(id=row["id"], name="", text=row["text"]), jobs, True)
-        selected_ids = [item["job_id"] for item in scored[:30]]
-        if len(scored) > 30 and os.getenv("HYBRID_RECALL_ENABLED", "true").lower() == "true":
+        selected_ids = [item["job_id"] for item in scored[:RECOMMENDATION_RECALL_LIMIT]]
+        if len(scored) > RECOMMENDATION_RECALL_LIMIT and os.getenv("HYBRID_RECALL_ENABLED", "true").lower() == "true":
             bm25_index = getattr(self.repository, "bm25_index", None)
             if bm25_index is not None:
                 candidate_id_set = {item["job_id"] for item in scored}
@@ -231,10 +282,13 @@ class JobMatchService:
                     and getattr(vector_index, "available", False)
                 ):
                     try:
-                        recall_gate = getattr(self.match_jobs, "embed_gate", None) or self.match_jobs.llm_gate
-                        resume_vec = await job_embedding.embed_single(
-                            row["text"], recall_gate, timeout=RECALL_EMBEDDING_TIMEOUT
-                        )
+                        resume_vec = self._get_cached_resume_vec(row["text"])
+                        if resume_vec is None:
+                            recall_gate = getattr(self.match_jobs, "embed_gate", None) or self.match_jobs.llm_gate
+                            resume_vec = await job_embedding.embed_single(
+                                row["text"], recall_gate, timeout=RECALL_EMBEDDING_TIMEOUT
+                            )
+                            self._cache_resume_vec(row["text"], resume_vec)
                         vec_hits = await asyncio.to_thread(vector_index.search, resume_vec, candidate_id_set, 60)
                         if vec_hits:
                             rankings.append([jid for jid, _ in vec_hits])
@@ -246,7 +300,7 @@ class JobMatchService:
                     selected_ids = sorted(
                         candidate_id_set,
                         key=lambda jid: (-fused.get(jid, 0.0), -score_by_id.get(jid, 0), jid),
-                    )[:30]
+                    )[:RECOMMENDATION_RECALL_LIMIT]
         return self.create(JobMatchRequest(resume_id=payload.resume_id, job_ids=selected_ids),
                            recommendation=True, owner=owner)
 
@@ -291,21 +345,22 @@ class JobMatchService:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
 
-    def retry_item(self, identifier, job_id, *, owner=None):
+    def retry_item(self, identifier, job_id, *, owner=None, use_cache=False):
         original = self.task(identifier)
         snapshot = json.loads(original["payload"])
         if snapshot.get("owner") != owner:
             fail(404, "TASK_NOT_FOUND", "岗位匹配任务不存在")
         self.context(identifier, job_id)
-        if original["status"] in {"queued", "running"}:
-            fail(409, "TASK_RUNNING", "原分析尚未结束，请等待当前分析完成")
         item = next((i for i in json.loads(original["result"] or "[]") if i["job_id"] == job_id), None)
+        if original["status"] in {"queued", "running"}:
+            if not (use_cache and item is not None and item.get("degraded_reason") == "not_selected"):
+                fail(409, "TASK_RUNNING", "原分析尚未结束，请等待当前分析完成")
         if item is None:
             fail(409, "RESULT_NOT_READY", "岗位基础评分尚未生成，请重新匹配")
         job = next(j for j in snapshot["jobs"] if j["job_id"] == job_id)
         snapshot = {**snapshot, "jobs": [job], "recommendation": False, "top_k": 1,
                     "recommendation_result_limit": 1, "retry_nonce": uuid.uuid4().hex,
-                    "retry_item": item, "retry_parent_id": identifier, "fresh_analysis": True}
+                    "retry_item": item, "retry_parent_id": identifier, "fresh_analysis": not use_cache}
         new_id, _ = self.repository.create_or_reuse(snapshot)
         task = asyncio.create_task(self.run(new_id, snapshot))
         self.jobs.add(task)
@@ -334,9 +389,23 @@ class JobMatchService:
                         self.repository.update(identifier, stage="语义匹配", progress=10)
                         try:
                             vector_index = getattr(self.repository, "vector_index", None)
-                            values = await job_embedding.similarities(
-                                row["text"], snapshot["jobs"], self.match_jobs.llm_gate, vector_index=vector_index
+                            cached_rvec = self._get_cached_resume_vec(row["text"])
+                            can_use_cached = (
+                                cached_rvec is not None
+                                and vector_index is not None
+                                and getattr(vector_index, "available", False)
+                                and all(vector_index.get_vector(j["job_id"], j["jd_text"]) is not None for j in snapshot["jobs"])
                             )
+                            if can_use_cached:
+                                values = [
+                                    max(-1.0, min(1.0, float(sum(a * b for a, b in zip(cached_rvec, vector_index.get_vector(j["job_id"], j["jd_text"]))))))
+                                    for j in snapshot["jobs"]
+                                ]
+                            else:
+                                embed_gate = getattr(self.match_jobs, "embed_gate", None) or self.match_jobs.llm_gate
+                                values = await job_embedding.similarities(
+                                    row["text"], snapshot["jobs"], embed_gate, vector_index=vector_index
+                                )
                             job_embedding.apply(items, snapshot["jobs"], values)
                             for item in items:
                                 item.update(matching.level_fields(item["score"]))
@@ -344,6 +413,11 @@ class JobMatchService:
                             embedding_status = "succeeded"
                         except job_embedding.EmbeddingError as exc:
                             embedding_status, embedding_error = "degraded", str(exc)
+                    if snapshot.get("recommendation") and not snapshot.get("retry_item"):
+                        bm25_index = getattr(self.repository, "bm25_index", None)
+                        items = await asyncio.to_thread(
+                            apply_lightweight_recommendation_ranking, items, row["text"], bm25_index
+                        )
                     payload = {**json.loads(self.repository.task(identifier)["payload"]),
                                "embedding_status": embedding_status, "embedding_error": embedding_error}
                     self.repository.update(identifier, payload=payload)
@@ -458,7 +532,7 @@ class JobMatchService:
                                    result=ranked(items), error=None)
             if snapshot.get("retry_parent_id") and items:
                 parent = self.repository.task(snapshot["retry_parent_id"])
-                if parent and parent["status"] in {"succeeded", "failed"}:
+                if parent and parent["status"] in {"running", "succeeded", "failed"}:
                     previous = json.loads(parent["result"] or "[]")
                     merged = [items[0] if i["job_id"] == items[0]["job_id"] else i for i in previous]
                     self.repository.update(snapshot["retry_parent_id"], result=ranked(merged))

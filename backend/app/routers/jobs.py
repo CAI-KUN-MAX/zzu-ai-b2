@@ -50,5 +50,5 @@ async def get_context(task_id: str, job_id: str, request: Request):
 
 
 @router.post("/api/job-matches/{task_id}/items/{job_id}/retry", status_code=202, response_model=TaskCreated)
-async def retry_job_analysis(task_id: str, job_id: str, request: Request):
-    return request.app.state.job_matches.retry_item(task_id, job_id, owner=request.state.owner)
+async def retry_job_analysis(task_id: str, job_id: str, request: Request, use_cache: bool = Query(False)):
+    return request.app.state.job_matches.retry_item(task_id, job_id, owner=request.state.owner, use_cache=use_cache)

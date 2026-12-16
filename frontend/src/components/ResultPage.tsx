@@ -5,7 +5,7 @@ import { DimensionBars } from "./report/DimensionBars";
 import { Highlights } from "./report/Highlights";
 import { Gaps } from "./report/Gaps";
 import { RewriteSuggestions } from "./report/RewriteSuggestions";
-import { ArrowLeftIcon, ArrowRightIcon, InfoIcon } from "./icons";
+import { AlertIcon, ArrowLeftIcon, ArrowRightIcon, InfoIcon } from "./icons";
 
 interface ResultPageProps {
   data: DiagnoseResponse;
@@ -42,7 +42,19 @@ export function ResultPage({ data, onReset }: ResultPageProps) {
                 {data.level_label}
               </span>
               <span className="text-xs text-ink-500">综合匹配度</span>
+              {data.evidence_degraded ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-300">
+                  <AlertIcon className="h-3 w-3" />
+                  证据降级 · 低置信度
+                </span>
+              ) : null}
             </div>
+
+            {data.evidence_degraded ? (
+              <p role="status" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-[12px] leading-relaxed text-amber-800">
+                部分证据条目未通过原文逐字校验，已直接剔除（未改写或编造）；当前评分保留但置信度较低，请结合原文核对。
+              </p>
+            ) : null}
 
             <p className="mt-3.5 text-[15px] leading-relaxed text-ink-700">{data.summary}</p>
 

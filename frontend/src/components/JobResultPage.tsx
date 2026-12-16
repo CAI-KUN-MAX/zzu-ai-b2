@@ -61,7 +61,7 @@ function Chip({ text, tone }: { text: string; tone: "hit" | "miss" }) {
 /** 降级原因：卡片上的短标签和详情里的完整说明 */
 const DEGRADED_REASON: Record<JobDegradedReason, { short: string; detail: string }> = {
   ai_disabled: { short: "未做深度分析", detail: "当前没有开启 AI 深入分析" },
-  not_selected: { short: "未做深度分析", detail: "只会给排在前面的岗位（默认前 8 个）做 AI 深入分析，这个岗位没排进去" },
+  not_selected: { short: "快速评估", detail: "先按轻量评分快速排序，点开岗位即可按需触发 AI 深度诊断（优先复用缓存）" },
   input_too_short: { short: "简历太短", detail: "简历内容太少，不足以做 AI 分析" },
   input_too_long: { short: "内容太长", detail: "简历和岗位要求加起来超过 2 万字，超出了分析长度，可以精简后再试" },
   model_failed: { short: "AI 没成功", detail: "AI 分析未成功；旧记录未保存详细原因，可重新 AI 分析" },
@@ -79,7 +79,9 @@ function isAnalyzing(item: JobMatchItem): boolean {
 function analysisLabel(item: JobMatchItem, now: number): string {
   if (isAnalyzing(item)) return `AI 分析中${analysisDuration(item, now)}`;
   if (item.degraded_reason === "mock_report") return "模拟报告";
+  if (item.report?.evidence_degraded) return "AI 已分析 · 证据降级";
   if (item.report) return "AI 已分析";
+  if (item.degraded_reason === "not_selected") return "快速评估";
   return item.degraded_reason ? `基础评分 · ${DEGRADED_REASON[item.degraded_reason].short}` : "基础评分";
 }
 
@@ -365,19 +367,50 @@ function JobDetail({
         {/* 诊断报告 */}
         {item.report ? (
           <div className="mt-5 space-y-6">
-            <div className="rounded-xl2 border border-surface-line bg-white p-5 shadow-card">
-              <p className="text-[13px] leading-relaxed text-ink-700">{item.report.summary}</p>
+            {item.report.evidence_degraded ? (
+              <div
+                role="status"
+                className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-[12px] leading-relaxed text-amber-800"
+              >
+                <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                <span>
+                  <strong>证据降级（低置信度）：</strong>
+                  部分证据条目未通过原文逐字校验，已直接剔除（绝未改写或编造）；
+                  {item.report.meta.evidence_total != null && item.report.meta.evidence_kept != null
+                    ? `保留有效证据 ${item.report.meta.evidence_kept}/${item.report.meta.evidence_total} 条。`
+                    : ""}
+                  四维评分保留但置信度较低，请结合原文核对或点击下方「重新 AI 分析」。
+                </span>
+              </div>
+            ) : null}
+            <div
+              className={`rounded-xl2 border p-5 shadow-card ${
+                item.report.evidence_degraded
+                  ? "border-amber-300 bg-amber-50/40"
+                  : "border-surface-line bg-white"
+              }`}
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                {item.report.evidence_degraded ? (
+                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-300">
+                    证据降级 · 低置信度
+                  </span>
+                ) : null}
+              </div>
+              <p className="mt-1 text-[13px] leading-relaxed text-ink-700">{item.report.summary}</p>
               <p className="num mt-2 text-[11px] text-ink-500">
                 {item.degraded_reason === "mock_report" ? "模拟报告" : `由 ${item.report.meta.model} 生成`} · 耗时{" "}
                 {(item.report.meta.elapsed_ms / 1000).toFixed(1)} 秒
               </p>
             </div>
-            <DimensionBars
-              dimensions={item.report.dimension_scores}
-              title={`${item.degraded_reason === "mock_report" ? "模拟诊断" : "AI 诊断"} ${item.report.overall_score} 分`}
-              hint="四个维度加权得出 AI 分"
-              className=""
-            />
+            <div className={item.report.evidence_degraded ? "rounded-xl2 ring-1 ring-amber-300 opacity-90" : ""}>
+              <DimensionBars
+                dimensions={item.report.dimension_scores}
+                title={`${item.degraded_reason === "mock_report" ? "模拟诊断" : "AI 诊断"} ${item.report.overall_score} 分${item.report.evidence_degraded ? "（证据降级）" : ""}`}
+                hint={item.report.evidence_degraded ? "部分证据已剔除 · 置信度较低，仅供参考" : "四个维度加权得出 AI 分"}
+                className=""
+              />
+            </div>
             <Highlights highlights={item.report.highlights} className="" />
           </div>
         ) : isAnalyzing(item) ? (
@@ -398,7 +431,11 @@ function JobDetail({
         <div className="mt-4">
           <button type="button" onClick={onRetry} disabled={retrying || isAnalyzing(item)}
             className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
-            {retrying || isAnalyzing(item) ? `AI 分析中${analysisDuration(item, now)}` : "重新 AI 分析"}
+            {retrying || isAnalyzing(item)
+              ? `AI 分析中${analysisDuration(item, now)}`
+              : item.degraded_reason === "not_selected" && !item.report
+                ? "开始 AI 深度诊断"
+                : "重新 AI 分析"}
           </button>
           {retryError ? <p role="alert" className="mt-2 text-sm text-rose-700">{retryError}</p> : null}
         </div>
@@ -592,14 +629,26 @@ function ProgressBanner({
     );
   }
 
-  /* 完成：只在有降级时提示一句，全成功就不再占位 */
+  /* 完成：区分“快速评估（未选中）”与真实降级 */
   if (task.status === "succeeded") {
+    const quickEvalCount = items.filter((item) => item.degraded_reason === "not_selected" && !item.report).length;
+    const realDegradedCount = degradedCount - quickEvalCount;
     if (degradedCount === 0) return null;
+    if (realDegradedCount === 0 && quickEvalCount > 0) {
+      return (
+        <div className="mt-4 flex items-start gap-2 rounded-xl border border-brand-100 bg-brand-50 px-4 py-3 text-[12px] leading-relaxed text-brand-700">
+          <InfoIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <span>
+            前 {items.length - quickEvalCount} 个岗位已完成 AI 深度诊断，其余 {quickEvalCount} 个岗位为「快速评估」（轻量分），点开任意岗位即可触发 AI 深度诊断。
+          </span>
+        </div>
+      );
+    }
     return (
       <div className="mt-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] leading-relaxed text-amber-700">
         <InfoIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
         <span>
-          {degradedCount} 个岗位只有基础评分（未做 AI 深度分析），其余已完成。点开岗位可看具体原因。
+          {realDegradedCount} 个岗位深度诊断未完成{quickEvalCount > 0 ? `，另有 ${quickEvalCount} 个「快速评估」岗位可点击按需诊断` : ""}。点开岗位可看具体原因。
         </span>
       </div>
     );
@@ -709,14 +758,19 @@ export function JobResultPage({
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [activeAnalysis]);
-  async function handleItemRetry(jobId: string) {
+  const autoTriggered = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    autoTriggered.current.clear();
+  }, [taskId]);
+
+  async function handleItemRetry(jobId: string, options?: { useCache?: boolean }) {
     if (retryInFlight.current) return;
     retryInFlight.current = true;
     setItemRetryError(null);
     const parentId = taskId;
     setItemRetry({ jobId, taskId: null, startedAt: new Date().toISOString() });
     try {
-      const created = await retryJobAnalysis(parentId, jobId);
+      const created = await retryJobAnalysis(parentId, jobId, options);
       if (currentTaskId.current === parentId) setItemRetry(previous => previous ? { ...previous, taskId: created.task_id } : null);
     } catch (error) {
       if (currentTaskId.current === parentId) {
@@ -796,15 +850,29 @@ export function JobResultPage({
       ...item, score: item.stage1_score, report: null, analysis_status: "running" as const,
       analysis_started_at: item.analysis_status === "running" && item.analysis_started_at ? item.analysis_started_at : itemRetry.startedAt,
       analysis_elapsed_ms: null, analysis_finished_at: null,
-    } : item).sort((a, b) => b.score - a.score);
+    } : item).sort((a, b) => Number(a.degraded_reason === "not_selected") - Number(b.degraded_reason === "not_selected") || b.score - a.score);
   }, [task, overrides, itemRetry]);
 
-  // 推荐模式：后端对全目录排序，前端只展示最靠前的 8 个
+  // 推荐模式：后端对全目录混合召回 Top 20，前端展示前 20 个（前 5 深度诊断 + 其余快速评估）
   const items = useMemo(
-    () => (mode === "recommend" ? allItems.slice(0, 8) : allItems),
+    () => (mode === "recommend" ? allItems.slice(0, 20) : allItems),
     [allItems, mode]
   );
   const detailJob = (detailJobId ? items.find((item) => item.job_id === detailJobId) : null) ?? items[0] ?? null;
+
+  function handleSelectJob(item: JobMatchItem) {
+    setDetailJobId(item.job_id);
+    if (
+      item.degraded_reason === "not_selected" &&
+      !item.report &&
+      !isAnalyzing(item) &&
+      !retryInFlight.current &&
+      !autoTriggered.current.has(item.job_id)
+    ) {
+      autoTriggered.current.add(item.job_id);
+      void handleItemRetry(item.job_id, { useCache: true });
+    }
+  }
 
   /* ---------- 加载中 ---------- */
   if (!task && polling) {
@@ -946,12 +1014,12 @@ export function JobResultPage({
       ) : (
         <div className="offer-results-layout">
           <section className="picker-panel result-ranks" aria-label="匹配排序"><div className="picker-panel-head"><h2>匹配排序</h2><span>{items.length} 个岗位</span></div>
-            <div className="result-rank-list">{items.map((item, index) => { const job = displayedJobs[item.job_id]; return <button key={item.job_id} type="button" aria-pressed={detailJob?.job_id === item.job_id} className={`result-rank ${detailJob?.job_id === item.job_id ? "active" : ""}`} onClick={() => setDetailJobId(item.job_id)}>
+            <div className="result-rank-list">{items.map((item, index) => { const job = displayedJobs[item.job_id]; return <button key={item.job_id} type="button" aria-pressed={detailJob?.job_id === item.job_id} className={`result-rank ${detailJob?.job_id === item.job_id ? "active" : ""}`} onClick={() => handleSelectJob(item)}>
               <span className="result-order">{index + 1}</span><span className="picker-logo small">{job?.company.slice(0,1) || "岗"}</span><span className="result-rank-text"><strong>{item.title}</strong><small>{job?.company || "岗位"}{job?.cities?.length ? " · " + job.cities[0] : ""} · {analysisLabel(item, now)}{item.report?.gaps?.length ? ` · 待补 ${item.report.gaps.length} 项` : ""}</small></span><span className="result-score">{item.score}</span>
             </button>; })}</div>
             <p className="picker-hint">结果根据简历与岗位内容计算，分析建议仅供参考。</p>
           </section>
-          {detailJob && <JobDetail key={`${detailJob.job_id}:${retryTaskIds[detailJob.job_id] ?? taskId}`} item={detailJob} job={displayedJobs[detailJob.job_id]} taskId={retryTaskIds[detailJob.job_id] ?? taskId} resumeId={resumeId} embeddingStatus={task?.embedding_status} onStartInterview={startInterview} onRetry={() => handleItemRetry(detailJob.job_id)} retrying={Boolean(itemRetry) || task?.status === "running" || task?.status === "queued"} retryError={itemRetryError || retryPollError} now={now} />}
+          {detailJob && <JobDetail key={`${detailJob.job_id}:${retryTaskIds[detailJob.job_id] ?? taskId}`} item={detailJob} job={displayedJobs[detailJob.job_id]} taskId={retryTaskIds[detailJob.job_id] ?? taskId} resumeId={resumeId} embeddingStatus={task?.embedding_status} onStartInterview={startInterview} onRetry={() => handleItemRetry(detailJob.job_id, { useCache: detailJob.degraded_reason === "not_selected" && !detailJob.report })} retrying={Boolean(itemRetry) || (detailJob.degraded_reason !== "not_selected" && (task?.status === "running" || task?.status === "queued"))} retryError={itemRetryError || retryPollError} now={now} />}
         </div>
       )}
     </main>

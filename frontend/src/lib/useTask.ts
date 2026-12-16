@@ -8,8 +8,8 @@ interface TaskLike {
   error?: string | null;
 }
 
-/** 退避节奏：1s → 2s → 3s 之后一直 3s */
-const BACKOFF_MS = [1000, 2000, 3000];
+/** 退避节奏：1s → 1.5s → 2s 之后一直 2s，保证渐进返回尽快展示 */
+const BACKOFF_MS = [1000, 1500, 2000];
 /** 网络连续出错时的重试间隔，避免刷屏也避免放弃 */
 const ERROR_RETRY_MS = 5000;
 /** 硬超时，避免一直转圈 */

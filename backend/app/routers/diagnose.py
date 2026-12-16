@@ -22,14 +22,14 @@ load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 router = APIRouter()
 logger = logging.getLogger(__name__)
 MODEL = os.getenv("DIAGNOSE_MODEL", "glm-4-flash").strip() or "glm-4-flash"
-# 实测正常长度输入单次 15–50 秒；单次上限 50 秒，含一次重试总上限 75 秒。
+# 单岗总超时收紧到 60 秒；单次上限 50 秒，仅 JSON 解析/截断彻底失败时允许重试一次。
 # 前端 VITE_API_TIMEOUT 与 Nginx proxy_read_timeout 都要大于 TOTAL_TIMEOUT
-TOTAL_TIMEOUT = 75
+TOTAL_TIMEOUT = 60
 CALL_TIMEOUT = 50.0
-# 第一次已耗时较长、剩余预算不足以完成第二次完整生成时，直接用 lenient 规则挽救已核对的条目，避免白白拖到 75 秒超时
+# 仅保留兼容常量（引用校验失败现改为直接 lenient 挽救，不再整篇重生成）
 MIN_RETRY_BUDGET = 40.0
-# 报告 JSON 实测 1000 token 以内，上限调低以缩短生成时间
-MAX_TOKENS = 2048
+# 输出瘦身后（最多 3 亮点 + 4 缺口，省略常量字段），实测 400–650 token；上限 1024 兼顾完整与速度
+MAX_TOKENS = 1024
 # 第一次关闭采样保证分数稳定；修复重试开启采样，否则同一输入每次得到同一份不合格输出
 REPAIR_TEMPERATURE = 0.7
 MIN_CHARS = 30
@@ -75,20 +75,24 @@ resume_evidence 不得填写“未提及”“无相关经验”等说明文字�
 可迁移能力要计分：JD 写到的沟通协作、团队管理、语言能力、海外经历、数据分析等，简历有对应证据时，在相关维度给分并可列为亮点。
 教育/证书维度：学历层次达到 JD 要求但专业不对口给 30–60 分；学历低于要求酌情给 15–40 分；只有完全没有教育信息时才给 0–14 分。
 如果 JD 没有提出任何学历、学位、院校、应届身份、语言等级或证书要求，该维度固定给 100 分，不得凭空扣分。
-只返回以下业务字段，示例分数不是默认评分：
+只返回以下业务字段（省略常量 label/weight/source 以减少输出体积），示例分数不是默认评分：
 {
   "dimension_scores": [
-    {"key":"skill_match","label":"技能匹配","score":60,"weight":0.4},
-    {"key":"experience_relevance","label":"经历相关","score":60,"weight":0.3},
-    {"key":"keyword_coverage","label":"关键词覆盖","score":60,"weight":0.2},
-    {"key":"education_match","label":"教育/证书","score":60,"weight":0.1}
+    {"key":"skill_match","score":60},
+    {"key":"experience_relevance","score":60},
+    {"key":"keyword_coverage","score":60},
+    {"key":"education_match","score":60}
   ],
   "highlights": [],
   "gaps": [],
   "summary": "基于证据的一句话总体评价"
 }
+篇幅与数量限制（务必精简以提升速度，不得删减核心内容）：
+- highlights 最多 3 条最关键亮点；gaps 最多 4 条最关键缺口（按严重程度降序）；
+- title 不超过 15 字，suggestion 与 rewrite_suggestion 各不超过 50 字，summary 不超过 60 字；
+- evidence、jd_requirement、resume_evidence 只摘录最核心的连续短句（30 字以内，仍须逐字复制）。
 title、suggestion、summary 使用用户消息中 output_language 指定的语言，与简历原文语言无关；evidence 等原文引用保持原样。
-非空亮点格式：{"title":"标题","evidence":"原文片段","source":"resume"}。
+非空亮点格式：{"title":"标题","evidence":"原文片段"}。
 非空缺口格式：{"title":"标题","jd_requirement":"JD原文","resume_evidence":null,"suggestion":"具体建议","rewrite_suggestion":"仅在确有相关经历时补充：使用【技术】完成【真实任务】，取得【真实成果】","severity":"high"}。
 severity 只能是 high、medium 或 low。
 """
@@ -230,6 +234,16 @@ def parse_report(content, payload, request_id, elapsed_ms, lenient=False, repair
         raise ValueError("not_object")
     if str(data.get("summary", "")).strip().rstrip("。.!！") == "基于证据的一句话总体评价":
         raise ValueError("摘要不能照抄示例占位文字，必须根据当前简历与岗位给出具体评价")
+    if isinstance(data.get("dimension_scores"), list):
+        for dim in data["dimension_scores"]:
+            if isinstance(dim, dict) and dim.get("key") in DIMENSIONS:
+                label, weight = DIMENSIONS[dim["key"]]
+                dim.setdefault("label", label)
+                dim.setdefault("weight", weight)
+    if isinstance(data.get("highlights"), list):
+        for hl in data["highlights"]:
+            if isinstance(hl, dict):
+                hl.setdefault("source", "resume")
     if (lenient or repair_presentation) and isinstance(data.get("gaps"), list):
         for gap in data["gaps"]:
             if isinstance(gap, dict) and "severity" not in gap:
@@ -257,6 +271,7 @@ def parse_report(content, payload, request_id, elapsed_ms, lenient=False, repair
     sources = {"resume": payload.resume_text, "jd": payload.jd_text}
     # 亮点只展示候选人自己的内容，引用 JD 原文的条目直接丢弃
     report.highlights = [highlight for highlight in report.highlights if highlight.source == "resume"]
+    raw_evidence_total = len(report.highlights) + len(report.gaps)
     dropped = False
     if lenient:
         kept_highlights = [highlight for highlight in report.highlights
@@ -266,6 +281,9 @@ def parse_report(content, payload, request_id, elapsed_ms, lenient=False, repair
                      and (gap.resume_evidence is None or quoted_from(payload.resume_text, gap.resume_evidence))]
         dropped = len(kept_highlights) != len(report.highlights) or len(kept_gaps) != len(report.gaps)
         report.highlights, report.gaps = kept_highlights, kept_gaps
+    report.evidence_degraded = dropped
+    report.meta.evidence_total = raw_evidence_total
+    report.meta.evidence_kept = len(report.highlights) + len(report.gaps)
     if not report.highlights:
         for dimension in report.dimension_scores:
             if dimension.key in EVIDENCE_DIMENSIONS:
@@ -450,10 +468,13 @@ async def diagnose(payload: DiagnoseRequest):
                             except (ValueError, KeyError, TypeError) as repair_error:
                                 validation_error = repair_error
                         elapsed_s = time.monotonic() - start_time
-                        remaining_s = TOTAL_TIMEOUT - elapsed_s
+                        json_parse_failure = (
+                            isinstance(validation_error, json.JSONDecodeError)
+                            or str(validation_error) in {"empty_content", "not_object", "incomplete_response"}
+                        )
                         if (
                             attempt == 1
-                            and remaining_s < MIN_RETRY_BUDGET
+                            and not json_parse_failure
                             and response.choices
                             and response.choices[0].finish_reason == "stop"
                         ):
@@ -466,17 +487,19 @@ async def diagnose(payload: DiagnoseRequest):
                                     lenient=True,
                                 )
                                 logger.info(
-                                    "diagnose request_id=%s category=lenient_rescue model=%s elapsed_ms=%s",
+                                    "diagnose request_id=%s category=lenient_rescue model=%s elapsed_ms=%s evidence_degraded=%s evidence_kept=%s evidence_total=%s",
                                     request_id, MODEL, int(elapsed_s * 1000),
+                                    rescued.evidence_degraded, rescued.meta.evidence_kept, rescued.meta.evidence_total,
                                 )
                                 return rescued
-                            except (ValueError, KeyError, TypeError):
-                                pass
+                            except (ValueError, KeyError, TypeError) as rescue_error:
+                                validation_error = rescue_error
                         logger.warning(
                             "diagnose request_id=%s category=invalid_output attempt=%s elapsed_ms=%s err=%s",
                             request_id, attempt, int(elapsed_s * 1000), type(validation_error).__name__,
                         )
-                        if attempt == 2:
+                        # 只有 JSON 解析/截断彻底失败时才允许重试一次，不再为引用或业务校验失败整篇重生成
+                        if attempt == 2 or not json_parse_failure:
                             raise
                         feedback = str(validation_error) if type(validation_error) is ValueError else "检查字段类型、枚举和必填字段"
                         messages.append({"role": "user", "content": f"上次输出未通过校验：{feedback}。依据原始输入重新输出完整 JSON。"})
