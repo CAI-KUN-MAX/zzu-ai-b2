@@ -1,0 +1,287 @@
+{
+  "resume_id": "bench_java_backend",
+  "jobs_per_level": 8,
+  "levels": [
+    {
+      "concurrency": 3,
+      "wall_ms": 132803,
+      "total": 8,
+      "succeeded": 8,
+      "failed": 0,
+      "failure_rate": 0.0,
+      "rate_limited": 0,
+      "timeouts": 0,
+      "error_logs": [],
+      "items": [
+        {
+          "job_id": "crawl-9bda4ba5ef8dc5311d8a6438",
+          "title": "SH项目组-车云通讯软件开发工程师（可实习）【2027届校招】(J20620)",
+          "ok": true,
+          "error_type": null,
+          "wait_ms": 0,
+          "call_ms": 45585,
+          "total_ms": 45585,
+          "score": 86
+        },
+        {
+          "job_id": "catl-3ba1526f8433bbcc29c67208",
+          "title": "数据分析平台建设\n-后端开发",
+          "ok": true,
+          "error_type": null,
+          "wait_ms": 0,
+          "call_ms": 41155,
+          "total_ms": 41155,
+          "score": 62
+        },
+        {
+          "job_id": "crawl-f7f4ff579964d5b50aec099f",
+          "title": "27秋-全栈开发工程师（服务端）-Golang（北京）-5398(J12470)",
+          "ok": true,
+          "error_type": null,
+          "wait_ms": 0,
+          "call_ms": 48368,
+          "total_ms": 48368,
+          "score": 66
+        },
+        {
+          "job_id": "crawl-bfdb4e1d7b8a350982e9bfa2",
+          "title": "27秋-全栈开发工程师（服务端）（北京）-5350(J12449)",
+          "ok": true,
+          "error_type": null,
+          "wait_ms": 38543,
+          "call_ms": 47627,
+          "total_ms": 86171,
+          "score": 58
+        },
+        {
+          "job_id": "crawl-86fbbab24372e46c4d752973",
+          "title": "Java开发工程师(J14257)",
+          "ok": true,
+          "error_type": null,
+          "wait_ms": 41435,
+          "call_ms": 40904,
+          "total_ms": 82339,
+          "score": 51
+        },
+        {
+          "job_id": "crawl-886c284d9a8c00cf7edf0a5d",
+          "title": "27秋-大数据平台研发工程师（北京）-5396(J12468)",
+          "ok": true,
+          "error_type": null,
+          "wait_ms": 47058,
+          "call_ms": 41642,
+          "total_ms": 88700,
+          "score": 42
+        },
+        {
+          "job_id": "beisen-2027-backend",
+          "title": "2027届校招-后端工程师",
+          "ok": true,
+          "error_type": null,
+          "wait_ms": 82339,
+          "call_ms": 36014,
+          "total_ms": 118354,
+          "score": 62
+        },
+        {
+          "job_id": "catl-6858ae33e153b0dfc2771217",
+          "title": "储能EMS研发工程师（JAVA后端）",
+          "ok": true,
+          "error_type": null,
+          "wait_ms": 86171,
+          "call_ms": 42481,
+          "total_ms": 128653,
+          "score": 40
+        }
+      ]
+    },
+    {
+      "concurrency": 5,
+      "wall_ms": 101699,
+      "total": 8,
+      "succeeded": 5,
+      "failed": 3,
+      "failure_rate": 0.375,
+      "rate_limited": 0,
+      "timeouts": 3,
+      "error_logs": [
+        "diagnose request_id=7602f645ae6a4e96a186111f7f7a18b7 category=invalid_output attempt=1 elapsed_ms=33375 err=ValueError"
+      ],
+      "items": [
+        {
+          "job_id": "crawl-9bda4ba5ef8dc5311d8a6438",
+          "title": "SH项目组-车云通讯软件开发工程师（可实习）【2027届校招】(J20620)",
+          "ok": true,
+          "error_type": null,
+          "wait_ms": 0,
+          "call_ms": 44205,
+          "total_ms": 44205,
+          "score": 86
+        },
+        {
+          "job_id": "catl-3ba1526f8433bbcc29c67208",
+          "title": "数据分析平台建设\n-后端开发",
+          "ok": true,
+          "error_type": null,
+          "wait_ms": 0,
+          "call_ms": 47721,
+          "total_ms": 47721,
+          "score": 62
+        },
+        {
+          "job_id": "crawl-f7f4ff579964d5b50aec099f",
+          "title": "27秋-全栈开发工程师（服务端）-Golang（北京）-5398(J12470)",
+          "ok": false,
+          "error_type": "http_504",
+          "wait_ms": 0,
+          "call_ms": 55749,
+          "total_ms": 55749,
+          "score": null
+        },
+        {
+          "job_id": "crawl-bfdb4e1d7b8a350982e9bfa2",
+          "title": "27秋-全栈开发工程师（服务端）（北京）-5350(J12449)",
+          "ok": true,
+          "error_type": null,
+          "wait_ms": 0,
+          "call_ms": 42982,
+          "total_ms": 42982,
+          "score": 58
+        },
+        {
+          "job_id": "crawl-86fbbab24372e46c4d752973",
+          "title": "Java开发工程师(J14257)",
+          "ok": false,
+          "error_type": "http_504",
+          "wait_ms": 0,
+          "call_ms": 75020,
+          "total_ms": 75020,
+          "score": null
+        },
+        {
+          "job_id": "crawl-886c284d9a8c00cf7edf0a5d",
+          "title": "27秋-大数据平台研发工程师（北京）-5396(J12468)",
+          "ok": true,
+          "error_type": null,
+          "wait_ms": 36440,
+          "call_ms": 40137,
+          "total_ms": 76578,
+          "score": 42
+        },
+        {
+          "job_id": "beisen-2027-backend",
+          "title": "2027届校招-后端工程师",
+          "ok": true,
+          "error_type": null,
+          "wait_ms": 39775,
+          "call_ms": 42938,
+          "total_ms": 82714,
+          "score": 62
+        },
+        {
+          "job_id": "catl-6858ae33e153b0dfc2771217",
+          "title": "储能EMS研发工程师（JAVA后端）",
+          "ok": false,
+          "error_type": "http_504",
+          "wait_ms": 41532,
+          "call_ms": 52402,
+          "total_ms": 93934,
+          "score": null
+        }
+      ]
+    },
+    {
+      "concurrency": 8,
+      "wall_ms": 60998,
+      "total": 8,
+      "succeeded": 7,
+      "failed": 1,
+      "failure_rate": 0.125,
+      "rate_limited": 0,
+      "timeouts": 1,
+      "error_logs": [],
+      "items": [
+        {
+          "job_id": "crawl-9bda4ba5ef8dc5311d8a6438",
+          "title": "SH项目组-车云通讯软件开发工程师（可实习）【2027届校招】(J20620)",
+          "ok": true,
+          "error_type": null,
+          "wait_ms": 0,
+          "call_ms": 44152,
+          "total_ms": 44152,
+          "score": 86
+        },
+        {
+          "job_id": "catl-3ba1526f8433bbcc29c67208",
+          "title": "数据分析平台建设\n-后端开发",
+          "ok": true,
+          "error_type": null,
+          "wait_ms": 0,
+          "call_ms": 46168,
+          "total_ms": 46168,
+          "score": 62
+        },
+        {
+          "job_id": "crawl-f7f4ff579964d5b50aec099f",
+          "title": "27秋-全栈开发工程师（服务端）-Golang（北京）-5398(J12470)",
+          "ok": false,
+          "error_type": "http_504",
+          "wait_ms": 0,
+          "call_ms": 58574,
+          "total_ms": 58574,
+          "score": null
+        },
+        {
+          "job_id": "crawl-bfdb4e1d7b8a350982e9bfa2",
+          "title": "27秋-全栈开发工程师（服务端）（北京）-5350(J12449)",
+          "ok": true,
+          "error_type": null,
+          "wait_ms": 0,
+          "call_ms": 44112,
+          "total_ms": 44112,
+          "score": 58
+        },
+        {
+          "job_id": "crawl-86fbbab24372e46c4d752973",
+          "title": "Java开发工程师(J14257)",
+          "ok": true,
+          "error_type": null,
+          "wait_ms": 0,
+          "call_ms": 47398,
+          "total_ms": 47398,
+          "score": 51
+        },
+        {
+          "job_id": "crawl-886c284d9a8c00cf7edf0a5d",
+          "title": "27秋-大数据平台研发工程师（北京）-5396(J12468)",
+          "ok": true,
+          "error_type": null,
+          "wait_ms": 0,
+          "call_ms": 47838,
+          "total_ms": 47838,
+          "score": 42
+        },
+        {
+          "job_id": "beisen-2027-backend",
+          "title": "2027届校招-后端工程师",
+          "ok": true,
+          "error_type": null,
+          "wait_ms": 0,
+          "call_ms": 40727,
+          "total_ms": 40727,
+          "score": 62
+        },
+        {
+          "job_id": "catl-6858ae33e153b0dfc2771217",
+          "title": "储能EMS研发工程师（JAVA后端）",
+          "ok": true,
+          "error_type": null,
+          "wait_ms": 0,
+          "call_ms": 39103,
+          "total_ms": 39103,
+          "score": 40
+        }
+      ]
+    }
+  ]
+}
