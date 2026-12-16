@@ -82,7 +82,7 @@ def analyze_direction_failure(repo: JobRepository, resume_spec: dict, reviewed_r
         })
 
     missed_top5_strong = []
-    for r in rank6_20_strong[:6]:
+    for r in rank6_20_strong:
         jid = r["job_id"]
         job = jobs_by_id[jid]
         missed_top5_strong.append({
@@ -99,14 +99,36 @@ def analyze_direction_failure(repo: JobRepository, resume_spec: dict, reviewed_r
             "rrf_score": float(r["rrf_score"]),
         })
 
+    top20_detail = []
+    for r in sorted(reviewed_rows, key=lambda x: int(x["rank"])):
+        jid = r["job_id"]
+        job = jobs_by_id[jid]
+        top20_detail.append({
+            "rank": int(r["rank"]),
+            "job_id": jid,
+            "title": r["job_title"],
+            "company": r["company"],
+            "human_label": r["human_label"],
+            "jd_len": len(job["jd_text"]),
+            "rule_rank": rule_rank.get(jid),
+            "rule_score": rule_score_by_id.get(jid),
+            "intent_bonus": intent_bonus_by_id.get(jid),
+            "bm25_rank": bm25_rank.get(jid),
+            "vector_sim": float(r["vector_sim"]),
+            "rrf_score": float(r["rrf_score"]),
+        })
+
     return {
         "resume_id": resume_spec["resume_id"],
         "direction": resume_spec["direction"],
         "catalogue_strong_title_count": len(catalogue_strong),
         "strong_in_top20_count": sum(1 for r in reviewed_rows if r["human_label"] == "强相关"),
+        "weak_in_top20_count": sum(1 for r in reviewed_rows if r["human_label"] == "弱相关"),
+        "irrel_in_top20_count": sum(1 for r in reviewed_rows if r["human_label"] == "不相关"),
         "strong_in_top5_count": sum(1 for r in top5_rows if r["human_label"] == "强相关"),
         "top5_detail": top5_detail,
         "rank6_20_strong_sample": missed_top5_strong,
+        "top20_detail": top20_detail,
     }
 
 
@@ -164,6 +186,63 @@ def main():
     macro_r5_pool = round(sum(x["recall_at_5_in_pool"] for x in per_resume) / len(per_resume), 4)
     macro_r20_pool = round(sum(x["recall_at_20_in_pool"] for x in per_resume) / len(per_resume), 4)
 
+    # Rule score consistency across 强相关 / 弱相关 / 不相关
+    import statistics
+    score_by_label: dict[str, list[float]] = {"强相关": [], "弱相关": [], "不相关": []}
+    for r in rows:
+        score_by_label[r["human_label"]].append(float(r["rule_score"]))
+
+    score_consistency = {}
+    for lbl in ("强相关", "弱相关", "不相关"):
+        vals = sorted(score_by_label[lbl])
+        n = len(vals)
+        if n == 0:
+            score_consistency[lbl] = {"count": 0}
+            continue
+        q = statistics.quantiles(vals, n=4) if n >= 4 else [vals[0], statistics.median(vals), vals[-1]]
+        score_consistency[lbl] = {
+            "count": n,
+            "mean": round(statistics.mean(vals), 2),
+            "median": round(statistics.median(vals), 2),
+            "stdev": round(statistics.stdev(vals), 2) if n >= 2 else 0.0,
+            "min": round(vals[0], 2),
+            "p25": round(q[0], 2),
+            "p75": round(q[2], 2),
+            "max": round(vals[-1], 2),
+        }
+    is_monotonic_mean = (
+        score_consistency["强相关"]["mean"]
+        > score_consistency["弱相关"]["mean"]
+        > score_consistency["不相关"]["mean"]
+    )
+
+    # Other directions with weak/irrelevant items in Top5
+    other_top5_issues = []
+    for rid, items in sorted(by_resume.items()):
+        if rid in ("syn_04_go_cpp_backend", "syn_09_embedded"):
+            continue
+        bad_top5 = [x for x in items[:5] if x["human_label"] != "强相关"]
+        if bad_top5:
+            other_top5_issues.append({
+                "resume_id": rid,
+                "direction": items[0]["resume_direction"],
+                "strong_top5": 5 - len(bad_top5),
+                "non_strong_in_top5": [
+                    {
+                        "rank": int(x["rank"]),
+                        "job_id": x["job_id"],
+                        "title": x["job_title"],
+                        "company": x["company"],
+                        "human_label": x["human_label"],
+                        "rule_score": float(x["rule_score"]),
+                        "vector_sim": float(x["vector_sim"]),
+                        "bm25_score": float(x["bm25_score"]),
+                        "pre_label_reason": x["pre_label_reason"],
+                    }
+                    for x in bad_top5
+                ],
+            })
+
     # Root cause analysis for Go/C++ and Embedded
     with tempfile.TemporaryDirectory(prefix="p3_rca_") as tmp:
         store = Store(Path(tmp))
@@ -177,10 +256,11 @@ def main():
 
     report = {
         "disclaimer": (
-            "本评测基于 15 份合成简历 × Top20（300 条样本），预标注采用标题关键词+技能重合度规则（与召回特征同源），"
-            "经人工抽查修正 4 条明显过严样本。所有指标仅作内部工程迭代参考，严禁包装为人工标注准确率或对外宣称。"
+            f"本评测基于 15 份合成简历 × Top20（300 条样本），预标注采用标题关键词+技能重合度规则（与召回特征同源），"
+            f"经人工抽查修正 {len(modifications)} 条错标样本（其余沿用预标注）。所有指标仅作规则预标注口径下的内部工程迭代参考，"
+            f"严禁包装为人工标注准确率或写入任何对外材料。"
         ),
-        "pool_definition": "标注池为每份简历混合召回 Top20（共 300 条）；Recall@20 以 Top20 标注池内全部强相关岗位为分母（未对 3,130 全库全量人工标注）。",
+        "pool_definition": "标注池为每份简历混合召回 Top20（共 300 条）；Recall@20 以 Top20 标注池内全部强相关岗位为分母（非 3,130 全库召回率）。",
         "total_pairs": len(rows),
         "reviewed_label_totals": dict(label_totals),
         "human_modifications_count": len(modifications),
@@ -188,8 +268,13 @@ def main():
         "macro_precision_at_5_strong": macro_p5,
         "macro_recall_at_5_in_pool": macro_r5_pool,
         "macro_recall_at_20_in_pool": macro_r20_pool,
+        "score_consistency": {
+            "by_label": score_consistency,
+            "is_monotonic_mean": is_monotonic_mean,
+        },
         "per_resume": per_resume,
         "failure_cases": failure_cases,
+        "other_top5_issues": other_top5_issues,
     }
 
     out_path = BACKEND_DIR / "eval" / "p3_metrics_report.json"
