@@ -11,8 +11,10 @@ import uuid
 from fastapi import HTTPException
 from openai import AsyncOpenAI, APITimeoutError
 
+from app.errors import fail, validate_readable_resume
 from app.interview_schemas import (AnswerDraft, Feedback, FirstQuestionDraft, InterviewAnswerResult,
                                    InterviewSession, QuestionDraft)
+from app.llm_client import BASE_URL, get_api_key, log_llm_usage, strip_markdown_json, use_client
 
 logger = logging.getLogger(__name__)
 TOTAL_TIMEOUT = 75
@@ -34,7 +36,6 @@ OPENING_ANGLES = (
 MAX_CONTEXT_CHARS = 20000
 TTL_SECONDS = 24 * 60 * 60
 MAX_ROUNDS = 5
-BASE_URL = "https://open.bigmodel.cn/api/paas/v4/"
 DEFAULT_MODEL = "glm-4-flash"
 PLACEHOLDERS = {"有原文依据的优点", "建议", "建议覆盖的要点", "考察点", "一道问题", "与回答相关的追问"}
 SYSTEM_PROMPT = """你是帮助求职者练习的中文面试官，只返回一个 JSON 对象，不要 Markdown。
@@ -77,10 +78,6 @@ next_question 必须为 JSON null。不要因为全局提问规则生成第六�
 {"feedback":{"reference_points":["建议覆盖的要点"],
 "strengths":[{"text":"有原文依据的优点","answer_ref":"a0"}],"improvements":["建议"]},"next_question":null}
 """
-
-
-def fail(status, code, message):
-    raise HTTPException(status_code=status, detail={"code": code, "message": message})
 
 
 def check_text(text, minimum, maximum, label):
@@ -251,10 +248,7 @@ class QuestionRejected(ValueError):
 
 def parse_output(raw, context):
     if isinstance(raw, str):
-        stripped = raw.strip()
-        lines = stripped.splitlines()
-        if len(lines) >= 3 and lines[0].lower() in {"```json", "```"} and lines[-1] == "```":
-            raw = "\n".join(lines[1:-1])
+        raw = strip_markdown_json(raw)
     if context["action"] == "answer":
         data = json.loads(raw)
         feedback = data.get("feedback") if isinstance(data, dict) else None
@@ -424,7 +418,7 @@ class InterviewService:
     async def generate(self, context, request_id):
         messages = build_messages(context)
         check_context(messages)
-        api_key = os.getenv("LLM_API_KEY", "").strip()
+        api_key = get_api_key("LLM_API_KEY")
         model = os.getenv("INTERVIEW_MODEL", DEFAULT_MODEL).strip() or DEFAULT_MODEL
         if not api_key:
             fail(503, "LLM_UNAVAILABLE", "面试模型尚未配置，请联系管理员后重试")
@@ -433,8 +427,7 @@ class InterviewService:
             # Queue waiting, network calls and the one output repair all share this budget.
             async with asyncio.timeout(TOTAL_TIMEOUT):
                 async with self.llm_gate:
-                    async with AsyncOpenAI(api_key=api_key, base_url=BASE_URL,
-                                           timeout=CALL_TIMEOUT, max_retries=0) as client:
+                    async with use_client(api_key, timeout=CALL_TIMEOUT, base_url=BASE_URL, client_cls=AsyncOpenAI) as client:
                         for attempt in range(2):
                             check_context(messages)
                             response = await client.chat.completions.create(
@@ -449,13 +442,11 @@ class InterviewService:
                                     raise ValueError("incomplete_output")
                                 result = parse_output(response.choices[0].message.content, context)
                                 source = "llm"
-                                usage = getattr(response, "usage", None)
-                                logger.info(
-                                    "interview request_id=%s category=success model=%s elapsed_ms=%s prompt_tokens=%s completion_tokens=%s total_tokens=%s",
-                                    request_id, model, int((time.monotonic() - started) * 1000),
-                                    getattr(usage, "prompt_tokens", None),
-                                    getattr(usage, "completion_tokens", None),
-                                    getattr(usage, "total_tokens", None),
+                                log_llm_usage(
+                                    logger, "interview",
+                                    request_id=request_id, model=model,
+                                    elapsed_ms=int((time.monotonic() - started) * 1000),
+                                    usage=getattr(response, "usage", None),
                                 )
                                 return result, source
                             except (ValueError, TypeError) as validation_error:
@@ -548,15 +539,12 @@ class InterviewService:
     async def create(self, payload, request_id):
         jd = check_text(payload.jd_text, 30, 20000, "岗位 JD")
         identifier = check_text(payload.resume_id, 1, 128, "简历 ID")
-        row = self.store.get("resumes", identifier)
-        if not row:
-            fail(404, "RESUME_NOT_FOUND", "简历不存在，请重新上传")
-        if row["status"] == "not_resume":
-            fail(422, "CONTENT_MISMATCH", "文件内容不是可用于模拟面试的简历，请重新上传")
-        if row["status"] not in {"ready", "need_review"}:
-            fail(409, "RESUME_NOT_READY", "简历尚未解析完成或解析失败，请先完成解析")
-        if not row["text"].strip():
-            fail(400, "INVALID_INPUT", "简历文本为空，请核对后重新上传")
+        row = validate_readable_resume(
+            self.store.get("resumes", identifier),
+            not_resume_message="文件内容不是可用于模拟面试的简历，请重新上传",
+            not_ready_message="简历尚未解析完成或解析失败，请先完成解析",
+            empty_message="简历文本为空，请核对后重新上传",
+        )
         avoid_first_questions = self._recent_first_questions(identifier, jd)
         # Rotate deterministically across repeated sessions while still varying fresh sessions.
         opening_seed = len(avoid_first_questions) if avoid_first_questions else random.randrange(len(OPENING_ANGLES))

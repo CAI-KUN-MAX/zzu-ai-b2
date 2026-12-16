@@ -7,13 +7,10 @@ from pathlib import Path
 
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 
+from app.errors import fail
 from app.ingestion import IngestError, detect_type
 
 router = APIRouter()
-
-
-def fail(status, code, message):
-    raise HTTPException(status_code=status, detail={"code": code, "message": message})
 
 
 @router.post("/api/resumes/batch", status_code=202)

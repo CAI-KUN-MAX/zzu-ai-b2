@@ -1,8 +1,6 @@
 """Reproducible shortlist scoring and bounded reuse of the diagnosis pipeline."""
 import asyncio
 import contextvars
-import hashlib
-import importlib
 import json
 import logging
 import math
@@ -14,16 +12,24 @@ from collections import Counter
 
 from fastapi import HTTPException
 
-from app.ingestion import now
-from app.routers.diagnose import (
-    CLAUSE_SEPARATOR, EDUCATION_REQUIREMENT, SYSTEM_PROMPT, TERM_IMPLICATIONS,
-    keyword_in_text, requirement_keywords,
+from app import diagnosis_service
+from app.diagnosis_service import (
+    CLAUSE_SEPARATOR,
+    EDUCATION_REQUIREMENT,
+    PROMPT_VERSION,
+    SYSTEM_PROMPT,
+    TERM_IMPLICATIONS,
+    cache_get as _cache_get,
+    cache_key,
+    cache_set as _cache_set,
+    keyword_in_text,
+    requirement_keywords,
 )
 from app.schemas import DiagnoseRequest, DiagnoseResponse
+from app.storage import now
 
 logger = logging.getLogger(__name__)
 report_trace = contextvars.ContextVar("report_trace", default=None)
-PROMPT_VERSION = "screening-v4-p21"
 LLM_ITEM_TIMEOUT = 60
 MATCH_TOTAL_TIMEOUT = 165
 EDUCATION = ((1, r"高中|中专"), (2, r"大专|专科"), (3, r"本科|学士"),
@@ -276,20 +282,14 @@ class LlmError(Exception):
 
 async def run_diagnose(resume, jd):
     try:
-        module = importlib.import_module("app.routers.diagnose")
         async with asyncio.timeout(LLM_ITEM_TIMEOUT):
-            return await module.diagnose(DiagnoseRequest(resume_text=resume, jd_text=jd))
+            return await diagnosis_service.diagnose(DiagnoseRequest(resume_text=resume, jd_text=jd))
     except HTTPException as exc:
         if exc.status_code == 500 and isinstance(exc.__context__, (ValueError, KeyError, TypeError)):
             raise LlmError("diagnose_invalid_output") from None
         raise LlmError(f"diagnose_http_{exc.status_code}") from None
     except TimeoutError:
         raise LlmError("diagnose_timeout") from None
-
-
-def cache_key(resume, jd):
-    from app.routers.diagnose import MODEL
-    return hashlib.sha256((resume + "\0" + jd + "\0" + MODEL + "\0" + PROMPT_VERSION + "\0" + SYSTEM_PROMPT).encode()).hexdigest()
 
 
 class MatchJobs:
@@ -320,15 +320,7 @@ class MatchJobs:
         await asyncio.gather(*tasks, return_exceptions=True)
 
     def cache_get(self, key):
-        with self.store.connect() as db:
-            row = db.execute("SELECT result FROM llm_cache WHERE key=?", (key,)).fetchone()
-        if row:
-            try:
-                return DiagnoseResponse.model_validate_json(row["result"])
-            except ValueError:
-                # Ignore a stale/corrupt cached report and use the validated pipeline.
-                return None
-        return None
+        return _cache_get(self.store, key)
 
     async def shared_report_for(self, resume, jd):
         # Share work across job-ranking requests; cancellation of one caller
@@ -365,9 +357,7 @@ class MatchJobs:
                 phase = "diagnose"
                 report = DiagnoseResponse.model_validate(await run_diagnose(resume, jd))
                 if report.meta.mode == "llm":
-                    with self.store.connect() as db:
-                        db.execute("INSERT OR REPLACE INTO llm_cache (key,result,created_at) VALUES (?,?,?)",
-                                   (key, report.model_dump_json(), now()))
+                    _cache_set(self.store, key, report)
                 return report
         except asyncio.CancelledError:
             trace = report_trace.get()

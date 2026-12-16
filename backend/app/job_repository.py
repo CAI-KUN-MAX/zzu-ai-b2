@@ -7,8 +7,8 @@ import uuid
 from pathlib import Path
 
 from app.hybrid_index import BM25Index, DEFAULT_VECTOR_PREFIX, PersistentVectorIndex
-from app.ingestion import now
 from app.job_schemas import Job
+from app.storage import now
 
 CATALOGUE_PATH = Path(__file__).resolve().parents[1] / "catalogue" / "jobs.v1.json"
 _CITY_SUFFIX_RE = re.compile(r"(?:特别行政区|壮族自治区|回族自治区|维吾尔自治区|自治区|[市省])$")

@@ -10,7 +10,9 @@ from starlette.exceptions import HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from app.routers.diagnose import router
 from app.routers.resumes import router as resumes_router
-from app.ingestion import IngestJobs, Store, data_directory
+from app.ingestion import IngestJobs
+from app.llm_client import close_clients
+from app.storage import Store, data_directory
 from app.matching import MatchJobs
 from app.routers.match import router as match_router
 from app.interviews import InterviewService
@@ -44,6 +46,7 @@ async def lifespan(app):
         await app.state.job_matches.close()
         await app.state.match_jobs.close()
         await app.state.ingest_jobs.close()
+        await close_clients()
 
 # 线上默认关闭 /docs、/redoc、/openapi.json，本地调试时设 ENABLE_DOCS=true
 ENABLE_DOCS = os.getenv("ENABLE_DOCS", "false").lower() == "true"

@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Query, Request
 
+from app.errors import fail
 from app.job_schemas import (ApplicationStatus, Category, Education, Job, JobList,
                              JobMatchRequest, JobMatchTask, JobRecommendationRequest, MatchContext, TaskCreated)
-from app.routers.resumes import fail
 from app.schemas import ErrorResponse
 
 router = APIRouter(responses={status: {"model": ErrorResponse} for status in (400, 404, 409, 422)})

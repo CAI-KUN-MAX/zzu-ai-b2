@@ -11,11 +11,11 @@ from copy import deepcopy
 from datetime import datetime, timezone
 
 from app import matching, job_embedding, skill_evidence
+from app.diagnosis_service import MAX_TOTAL_CHARS, MIN_CHARS, SYSTEM_PROMPT
+from app.errors import fail, validate_readable_resume
 from app.hybrid_index import absolute_cosine_score, rrf_fuse
 from app.job_repository import test_ready
 from app.job_schemas import JobMatchRequest
-from app.routers.diagnose import MAX_TOTAL_CHARS, MIN_CHARS, SYSTEM_PROMPT
-from app.routers.resumes import fail
 
 logger = logging.getLogger(__name__)
 SCORING_VERSION = "job-ranking-v13"
@@ -215,16 +215,10 @@ def add_skill_assessments(items, resume, jobs_by_id):
 
 
 def readable_resume(repository, identifier):
-    row = repository.resume(identifier)
-    if not row:
-        fail(404, "RESUME_NOT_FOUND", "简历不存在，请重新上传")
-    if row["status"] == "not_resume":
-        fail(422, "CONTENT_MISMATCH", "文件内容不是可用于岗位匹配的简历，请重新上传")
-    if row["status"] not in {"ready", "need_review"}:
-        fail(409, "RESUME_NOT_READY", "简历尚未解析完成或解析失败，请重新上传")
-    if not row["text"].strip():
-        fail(400, "INVALID_INPUT", "简历文本为空，请重新上传")
-    return row
+    return validate_readable_resume(
+        repository.resume(identifier),
+        not_resume_message="文件内容不是可用于岗位匹配的简历，请重新上传",
+    )
 
 
 def apply_lightweight_recommendation_ranking(items, resume_text, bm25_index):

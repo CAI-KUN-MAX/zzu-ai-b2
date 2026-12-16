@@ -1,13 +1,13 @@
 """Bounded cloud embeddings for one-resume-to-many-jobs ranking."""
 import asyncio
 import math
-import os
 
 from openai import AsyncOpenAI, APITimeoutError, APIStatusError
 
+from app.llm_client import BASE_URL, get_api_key, use_client
+
 MODEL = "embedding-3"
 DIMENSIONS = 1024
-BASE_URL = "https://open.bigmodel.cn/api/paas/v4/"
 CHUNK_SIZE = 512
 MAX_CHUNKS = 256
 BATCH_SIZE = 64
@@ -40,13 +40,13 @@ async def _encode_texts(texts, gate, *, usage=None, batch_size=BATCH_SIZE, timeo
     flat = [chunk for group in groups for chunk in group]
     if not all(groups) or len(flat) > MAX_CHUNKS:
         raise EmbeddingError("input_too_large")
-    key = os.getenv("ZHIPUAI_API_KEY", "").strip()
+    key = get_api_key("ZHIPUAI_API_KEY")
     if not key:
         raise EmbeddingError("authentication_failed")
     try:
         async with asyncio.timeout(timeout):
             async with gate:
-                async with AsyncOpenAI(api_key=key, base_url=BASE_URL, timeout=timeout, max_retries=0) as client:
+                async with use_client(key, timeout=timeout, base_url=BASE_URL, client_cls=AsyncOpenAI) as client:
                     vectors = []
                     for offset in range(0, len(flat), batch_size):
                         batch = flat[offset:offset + batch_size]
