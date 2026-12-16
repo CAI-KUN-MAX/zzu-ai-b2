@@ -213,12 +213,19 @@ class PersistentVectorIndex:
         tmp_meta.replace(meta_path)
 
 
-def rrf_fuse(rankings: list[list[str]], k: int = 60) -> dict[str, float]:
-    """Reciprocal Rank Fusion across multiple ranked ID lists."""
+def rrf_fuse(
+    rankings: list[list[str]],
+    k: int = 60,
+    weights: list[float] | tuple[float, ...] | None = None,
+) -> dict[str, float]:
+    """Reciprocal Rank Fusion across multiple ranked ID lists with optional per-list weights."""
+    if weights is not None and len(weights) != len(rankings):
+        raise ValueError(f"weights length ({len(weights)}) must match rankings length ({len(rankings)})")
     fused: dict[str, float] = defaultdict(float)
-    for ranking in rankings:
+    for idx, ranking in enumerate(rankings):
+        weight = 1.0 if weights is None else float(weights[idx])
         for rank, doc_id in enumerate(ranking, start=1):
-            fused[doc_id] += 1.0 / (k + rank)
+            fused[doc_id] += weight / (k + rank)
     return dict(fused)
 
 

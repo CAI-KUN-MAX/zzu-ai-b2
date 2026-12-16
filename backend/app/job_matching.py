@@ -43,6 +43,16 @@ INTENT_DIRECTIONS = (
     (r"数据分析|数据分析师", r"数据分析", False),
     (r"产品经理", r"产品经理", False),
     (r"软件测试|测试工程师", r"软件测试|测试工程师", False),
+    (r"嵌入式|单片机|驱动开发|固件|(?<![a-z])(?:mcu|bios|bmc)(?![a-z])",
+     r"嵌入式|单片机|驱动|固件|(?<![a-z])(?:mcu|bios|bmc)(?![a-z])", False),
+    (r"ai应用|大模型应用|智能体|(?<![a-z])(?:llm|agent)(?![a-z])",
+     r"ai应用|大模型|智能体|人工智能|(?<![a-z])(?:ai|llm|agent)(?![a-z])", False),
+    (r"算法工程师|机器学习|深度学习|计算机视觉|(?<![a-z])(?:cv|nlp)(?![a-z])",
+     r"算法|机器学习|深度学习|视觉|(?<![a-z])(?:cv|nlp)(?![a-z])", False),
+    (r"财务|会计|审计|税务|总账", r"财务|会计|审计|税务|总账|财会", False),
+    (r"机械设计|结构设计|结构工程师|设备工程师|机电", r"机械|结构|设备|工艺|机电", False),
+    (r"材料研发|化工研发|电芯研发|新能源材料|高分子", r"材料|化工|化学|电芯|电池|新能源|高分子", False),
+    (r"法务|合规|法律|律师|知识产权", r"法务|合规|法律|律师|知识产权", False),
 )
 _COMPILED_INTENT_DIRECTIONS = tuple(
     (re.compile(intent_pat, re.I), re.compile(job_pat, re.I), search_jd)
@@ -82,6 +92,64 @@ def _intent_bonus_from_patterns(active_patterns, job):
         if job_pat.search(source):
             return 20
     return 0
+
+
+# Generic titles that carry no specific track signal on their own.
+GENERIC_TITLE_PATTERN = re.compile(
+    r"^(?:【[^】]*】|\([^)]*\)|（[^）]*）|\d{2,4}届?(?:校招|秋招|春招|应届生)?[-—\s]*)*"
+    r"(?:软件开发工程师|软件研发工程师|开发工程师|研发工程师|软件工程师|技术工程师|系统工程师)"
+    r"(?:[（(][^）)]*[）)]|\s*[-—].*)?$",
+    re.I,
+)
+
+
+def is_generic_long_jd(job: dict, min_jd_len: int = 3000) -> bool:
+    """Return True only when a job has BOTH a generic track-less title AND an overly long JD.
+
+    - Direction-specific titles (matching any INTENT_DIRECTIONS job_pat) are never penalized.
+    - Short generic JDs (len(jd_text) <= min_jd_len) are never penalized.
+    """
+    jd_text = job.get("jd_text") or ""
+    if len(jd_text) <= min_jd_len:
+        return False
+    title = (job.get("title") or "").strip()
+    if not title:
+        return False
+    if any(job_pat.search(title) for _, job_pat, _ in _COMPILED_INTENT_DIRECTIONS):
+        return False
+    return bool(GENERIC_TITLE_PATTERN.search(title))
+
+
+def _recommendation_rrf_weights(has_bm25: bool, has_vec: bool) -> list[float]:
+    raw = (os.getenv("RECOMMENDATION_RRF_WEIGHTS") or "").strip()
+    w_rule, w_bm25, w_vec = 1.0, 1.0, 1.0
+    if raw:
+        try:
+            parts = [float(p.strip()) for p in raw.split(",")]
+            if len(parts) == 3 and all(p > 0 for p in parts):
+                w_rule, w_bm25, w_vec = parts
+        except ValueError:
+            pass
+    weights = [w_rule]
+    if has_bm25:
+        weights.append(w_bm25)
+    if has_vec:
+        weights.append(w_vec)
+    return weights
+
+
+def _generic_long_jd_penalty_config() -> tuple[int, float]:
+    try:
+        min_len = int(os.getenv("GENERIC_LONG_JD_MIN_LEN", "3000"))
+    except ValueError:
+        min_len = 3000
+    try:
+        factor = float(os.getenv("GENERIC_LONG_JD_PENALTY", "1.0"))
+    except ValueError:
+        factor = 1.0
+    if not (0.0 < factor <= 1.0):
+        factor = 1.0
+    return max(0, min_len), factor
 
 
 def intent_bonus(resume_text, job):
@@ -295,7 +363,17 @@ class JobMatchService:
                     except job_embedding.EmbeddingError:
                         pass
                 if len(rankings) > 1:
-                    fused = rrf_fuse(rankings)
+                    has_bm25 = bool(bm25_scores)
+                    has_vec = len(rankings) == (3 if has_bm25 else 2)
+                    weights = _recommendation_rrf_weights(has_bm25=has_bm25, has_vec=has_vec)
+                    fused = rrf_fuse(rankings, weights=weights)
+                    min_jd_len, penalty_factor = _generic_long_jd_penalty_config()
+                    if penalty_factor < 1.0:
+                        jobs_by_id = {j["job_id"]: j for j in jobs}
+                        for jid in list(fused.keys()):
+                            job = jobs_by_id.get(jid)
+                            if job is not None and is_generic_long_jd(job, min_jd_len=min_jd_len):
+                                fused[jid] *= penalty_factor
                     score_by_id = {item["job_id"]: item["stage1_score"] for item in scored}
                     selected_ids = sorted(
                         candidate_id_set,
