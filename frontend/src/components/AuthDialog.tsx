@@ -1,14 +1,8 @@
-import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import { useState } from "react";
+import { Button, Dialog, Input } from "./ui";
 import { ApiError } from "../api/http";
-import {
-  PASSWORD_MAX,
-  PASSWORD_MIN,
-  USERNAME_PATTERN,
-  normalizeUsername,
-  type AuthUser,
-} from "../api/auth";
-import { XIcon } from "./icons";
+import { PASSWORD_MAX, PASSWORD_MIN, USERNAME_PATTERN, normalizeUsername, type AuthUser } from "../api/auth";
+import { IS_MOCK_MODE } from "../api/http";
 
 type Mode = "login" | "register";
 
@@ -53,24 +47,6 @@ export function AuthDialog({
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !submitting) onClose();
-    };
-    const { body, documentElement } = document;
-    const previousOverflow = body.style.overflow;
-    const previousPadding = body.style.paddingRight;
-    const scrollbar = window.innerWidth - documentElement.clientWidth;
-    body.style.overflow = "hidden";
-    if (scrollbar > 0) body.style.paddingRight = `${scrollbar}px`;
-    window.addEventListener("keydown", onKey);
-    return () => {
-      body.style.overflow = previousOverflow;
-      body.style.paddingRight = previousPadding;
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [onClose, submitting]);
-
   function switchMode(next: Mode) {
     if (submitting) return;
     setMode(next);
@@ -112,134 +88,68 @@ export function AuthDialog({
     }
   }
 
-  return createPortal(
-    <div
-      className="offer-dialog fixed inset-0 z-[1000] flex items-center justify-center bg-slate-900/40 p-4 sm:p-6"
-      onClick={() => !submitting && onClose()}
-      role="presentation"
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={mode === "login" ? "登录" : "注册"}
-        onClick={(event) => event.stopPropagation()}
-        className="flex max-h-[88vh] w-full max-w-md flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
-      >
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-surface-line px-5 py-4">
-          <div>
-            <p className="text-[11px] text-ink-500">Offer</p>
-            <h2 className="mt-0.5 text-[17px] font-semibold text-ink-900">
-              {mode === "login" ? "登录账号" : "注册新账号"}
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={submitting}
-            aria-label="关闭"
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-ink-500 hover:bg-surface-soft hover:text-ink-900 disabled:opacity-40"
-          >
-            <XIcon className="h-4 w-4" />
+  const login = mode === "login";
+  return (
+    <Dialog title={login ? "登录 Offer" : "注册新账号"} size="sm" onClose={onClose} busy={submitting}>
+      <form className="auth-form" onSubmit={handleSubmit}>
+        <div className="auth-tabs">
+          <button type="button" aria-pressed={login} onClick={() => switchMode("login")}>
+            登录
+          </button>
+          <button type="button" aria-pressed={!login} onClick={() => switchMode("register")}>
+            注册
           </button>
         </div>
-
-        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
-            <div className="auth-tabs" role="tablist">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === "login"}
-                className={mode === "login" ? "active" : ""}
-                onClick={() => switchMode("login")}
-              >
-                登录
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === "register"}
-                className={mode === "register" ? "active" : ""}
-                onClick={() => switchMode("register")}
-              >
-                注册
-              </button>
-            </div>
-
-            <label className="auth-field">
-              <span>用户名</span>
-              <input
-                name="username"
-                autoComplete="username"
-                value={username}
-                onChange={(event) => setUsername(event.target.value)}
-                placeholder="4–20 位字母、数字或下划线"
-                disabled={submitting}
-                maxLength={20}
-              />
-            </label>
-
-            <label className="auth-field">
-              <span>密码</span>
-              <input
-                name="password"
-                type="password"
-                autoComplete={mode === "login" ? "current-password" : "new-password"}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                placeholder={`${PASSWORD_MIN}–${PASSWORD_MAX} 位，区分大小写`}
-                disabled={submitting}
-                maxLength={PASSWORD_MAX}
-              />
-            </label>
-
-            {mode === "register" ? (
-              <label className="auth-field">
-                <span>确认密码</span>
-                <input
-                  name="confirm"
-                  type="password"
-                  autoComplete="new-password"
-                  value={confirm}
-                  onChange={(event) => setConfirm(event.target.value)}
-                  placeholder="再输一次，不会提交给服务器"
-                  disabled={submitting}
-                  maxLength={PASSWORD_MAX}
-                />
-              </label>
-            ) : null}
-
-            {error ? (
-              <p className="auth-error" role="alert">{error}</p>
-            ) : null}
-
-            <p className="auth-note">
-              {mode === "login"
-                ? "登录前以游客身份产生的简历和匹配记录不会自动带入账号。"
-                : "请妥善保存用户名和密码，当前版本暂不支持自助找回密码。"}
-            </p>
-          </div>
-
-          <div className="flex shrink-0 items-center justify-end gap-2 border-t border-surface-line bg-white/90 px-5 py-3">
-            <button
-              type="button"
-              onClick={onClose}
+        {IS_MOCK_MODE && <p>演示模式仅按用户名切换本地记录，不验证或保存密码。请使用示例密码。</p>}
+        <label>
+          用户名
+          <Input
+            data-autofocus
+            name="username"
+            autoComplete="username"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            maxLength={20}
+            placeholder="4–20 位字母、数字或下划线"
+            disabled={submitting}
+          />
+        </label>
+        <label>
+          密码
+          <Input
+            name="password"
+            type="password"
+            autoComplete={login ? "current-password" : "new-password"}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            maxLength={PASSWORD_MAX}
+            placeholder="8–128 位，区分大小写"
+            disabled={submitting}
+          />
+        </label>
+        {!login && (
+          <label>
+            确认密码
+            <Input
+              name="confirm"
+              type="password"
+              autoComplete="new-password"
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+              maxLength={PASSWORD_MAX}
+              placeholder="再次输入密码"
               disabled={submitting}
-              className="rounded-xl border border-surface-line bg-white px-4 py-2 text-sm font-medium text-ink-700 hover:border-brand-300 disabled:opacity-40"
-            >
-              稍后再说
-            </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-60"
-            >
-              {submitting ? "处理中…" : mode === "login" ? "登录" : "注册并登录"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>,
-    document.body
+            />
+          </label>
+        )}
+        {error && <p role="alert">{error}</p>}
+        <p>
+          {login ? "游客记录会留在本机，不会合并到账号中。" : "请妥善保存账号信息，暂不支持自助找回密码。"}
+        </p>
+        <Button type="submit" loading={submitting}>
+          {login ? "登录" : "注册并登录"}
+        </Button>
+      </form>
+    </Dialog>
   );
 }

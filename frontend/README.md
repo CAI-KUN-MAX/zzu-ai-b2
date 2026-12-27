@@ -1,29 +1,29 @@
-# 简历诊断 · 前端
+# Offer · 简历与岗位匹配
 
-主导航只有一条链路：**上传 1 份简历 → 勾选多个岗位 → 按匹配度排序 → 点开看完整 JD 与诊断 → 针对该岗位练五轮面试**。
+上传一份简历，选择自动推荐或自主选岗，对比岗位、阅读诊断、练习五轮模拟面试。界面使用 React 18、TypeScript、Vite 6、Tailwind CSS 3 和 Lucide 图标。
 
-> 简历筛选（一份 JD 筛多份简历）与文本诊断的页面文件仍保留在仓库中，但不再作为主导航入口；
-> 单份诊断能力已包含在岗位详情里。
+[设计系统与工程变更](docs/design-system.md) · [浏览器验收](docs/verification.md)
 
-## 技术栈
+## 本地启动
 
-- Vite 6 + React 18 + TypeScript
-- Tailwind CSS 3（自定义 `ink / surface / brand` 色板）
-- 无路由库：`App.tsx` 用 `View` 联合类型切页面；无状态库，`useState` + `useTask` 轮询足够
-
-## 快速开始
+使用 Node.js 22 或 24，在仓库根目录运行以下命令。
 
 ```bash
-npm install
-cp .env.example .env   # 仓库不提交 .env，首次运行需要复制一份模板
-npm run dev            # http://localhost:5173
+cd frontend
+npm ci
+VITE_USE_MOCK=true npm run dev
 ```
 
-默认请求真实后端；需要离线调试界面时，显式设置 `VITE_USE_MOCK=true`。
+打开 http://localhost:5173/ 。PowerShell 下先执行 `$env:VITE_USE_MOCK="true"`，再运行 `npm run dev`。演示环境使用内置样本和文件名，不会解析真实简历。账号表单只按用户名演示记录切换，不会保存或验证密码，请勿输入真实密码。
+
+默认 `npm run dev` 走真实接口，需要先启动后端。切换模式后重启 Vite。无需提交或创建本地配置文件。
 
 ```bash
-npm run build      # 类型检查 + 生产构建
-npm run typecheck  # 只做类型检查
+npm run typecheck
+npm run build
+npm test
+# 没有系统 Chromium 时先执行 npx playwright install chromium
+npm run test:e2e
 ```
 
 ## mock / 真实接口切换
@@ -46,39 +46,6 @@ VITE_API_BASE=
 ```
 
 `vite.config.ts` 里已配 `/api -> http://127.0.0.1:8000` 代理，前后端同源，不依赖后端开 CORS（开了也不冲突）。
-
-## 目录结构
-
-```
-src/
-├─ types.ts                 # 接口契约类型（诊断 + 筛选两套）
-├─ api/
-│  ├─ http.ts               # 通用 fetch：base / 超时 / 错误归一 / JSON 解析
-│  ├─ diagnose.ts           # 单份诊断（对外签名不变，内部改走 http.ts）
-│  ├─ resumes.ts            # 上传、解析任务、简历全文、文件校验与拆批
-│  └─ match.ts              # 建匹配任务、匹配结果、导出地址
-├─ mock/
-│  ├─ response.json         # 单份诊断返回样例
-│  ├─ ingest.json           # 8 份简历解析结果，覆盖 ready / need_review / failed
-│  └─ match.json            # 7 条匹配结果，覆盖 high / medium / low、degraded 有无 report
-├─ lib/
-│  ├─ theme.ts              # 分数/等级/严重度的配色映射
-│  ├─ sample.ts             # 「填入示例」用的演示文案
-│  ├─ useTask.ts            # 通用轮询 hook（退避 / 硬超时 / 连续失败才提示）
-│  └─ useCountUp.ts         # 总分滚动动画
-├─ components/
-│  ├─ Header.tsx / Nav.tsx  # 顶栏 + 两个业务入口切换
-│  ├─ InputPage.tsx         # 文本诊断：简历 / JD 双栏、字数统计、校验、示例填充
-│  ├─ ResultPage.tsx        # 单份诊断结果页
-│  ├─ ScreenPage.tsx        # 简历筛选：JD + 拖拽上传 + 解析进度
-│  ├─ ScreenResultPage.tsx  # 筛选结果：排序表格 + 行内展开
-│  ├─ JdPanel.tsx / DropZone.tsx
-│  ├─ report/               # 维度条 / 亮点 / 缺口，两个结果页共用
-│  ├─ ScoreRing.tsx         # 环形总分
-│  └─ icons.tsx             # 内联 SVG 图标（不引图标库）
-├─ App.tsx                  # View 联合类型：input / report / screen / screenResult
-└─ index.css                # Tailwind 入口 + 入场动画
-```
 
 ## 接口契约
 
@@ -111,7 +78,7 @@ FastAPI 默认 `{"detail": "..."}`、422 校验 `{"detail": [{"loc","msg"}]}`、
 
 ## 已处理的前端健壮性
 
-- 请求超时（AbortController，默认 45s），避免大模型链路卡死无反馈
+- 请求超时（AbortController，默认 80s），避免大模型链路卡死无反馈
 - 5xx 统一提示「AI 正在思考中，请稍后重试」，并给一键重试，输入内容不丢
 - 请求期间进入分阶段 Loading（解析简历 → 匹配要求 → 深度诊断），带已等待秒数
 - 响应非 JSON / 空 body / 字段缺失时给出可读提示，不白屏
@@ -169,28 +136,20 @@ FastAPI 默认 `{"detail": "..."}`、422 校验 `{"detail": [{"loc","msg"}]}`、
 
 | 接口 | 说明 |
 | --- | --- |
-| `GET /api/jobs` | 默认只列出 `open` 岗位，可按类别、学历分页筛选 |
+| `GET /api/jobs` | 按类别、学历分页筛选，界面区分开放和未核验状态 |
 | `POST /api/job-matches` | `{resume_id, job_ids:["岗位ID"]}` → 202 `{task_id}`，最多 50 个岗位 |
 | `GET /api/job-matches/{task_id}` | `{status, stage, progress, error, error_code, items:[{job_id, title, score, stage1_score, subscores, matched, missing, reason, degraded, degraded_reason, analysis_status, report?}]}` |
 | `GET /api/job-matches/{task_id}/items/{job_id}/context` | 返回可直接传给现有诊断和面试接口的 `diagnose_request`、`interview_request` |
 
-真实 AI 成功时，`report` 与 `/api/diagnose` 响应结构一致；降级时只出基础分。面试只使用 context 中的原简历 ID 和 JD 快照。当前目录只有 5 个已核验 `open` 岗位，另有 45 条 `unverified` 线索，尚未达到 40 岗验收目标。基础评分中的 2-gram 是字符文本相似度，当前没有接入 Embedding。
+真实 AI 成功时，`report` 与 `/api/diagnose` 响应结构一致；降级时只出基础分。面试只使用 context 中的原简历 ID 和 JD 快照。
 
-### 层级关系
+### 页面关系
 
-页面 → 岗位详情（`z-30` 覆盖层）→ 模拟面试（`z-40` 覆盖层）。
-两层都用覆盖层而不是路由，返回时列表与详情状态都不丢，也不会重新拉一次匹配任务。
-
-### 文案口径
-
-- 匹配分：关键词 + 文本相似度等**规则**计算
-- 推荐理由 / 诊断：仅真实 AI 报告存在时展示；面试反馈由面试接口生成
-- `degraded` 的岗位明确标注「只出了基础匹配分，没有做深度诊断」
+首页、选岗、结果和历史记录分别使用根路径、`#jobs`、`#result` 和 `#records`。结果页保留当前排名选择，详情和诊断作为页签切换。面试时隐藏导航和排名，退出时回到原岗位。当前浏览器保留最近 24 小时内的 10 个任务入口，实际任务仍受服务端保留时间约束。
 
 ## 模拟面试（单人 · 五轮）
 
-入口在**筛选结果页的展开详情底部**，只针对「这一份简历 + 当前 JD」，不向整批发起。
-面试以覆盖层打开，原筛选页不卸载，返回后展开状态和已生成的报告都还在。
+从匹配结果中的岗位进入。会话关联本次简历和岗位描述快照。
 
 ### 流程
 
@@ -221,15 +180,10 @@ FastAPI 默认 `{"detail": "..."}`、422 校验 `{"detail": [{"loc","msg"}]}`、
 - 准入看简历全文是否可用：解析失败的不给入口，`need_review` 的进入前提示先核对
 - 不展示「录用建议」「通过概率」等没有依据的判断
 
-### mock 覆盖
+### 演示覆盖
 
-`VITE_USE_MOCK=true` 时用 `src/mock/interview.json` 的三道题与三套反馈，1.2s / 1.5s 模拟延迟。
-覆盖：创建成功、三轮完成、同一题重试幂等、`question_id` 不匹配时的会话失效。
+内置五道题和五套示例反馈。当前标签页可恢复上次会话已提交的轮次。真实报告和核对提示取自面试报告接口。演示模式没有额外生成报告。
 
-> `/api/interviews` 已实现。2026-10-31 线上浏览器联调完成真实 5 轮问答和反馈汇总；运行真实面试需要后端模型服务配置有效。
+## 保留模块
 
-## 待办
-
-- [ ] 结果页「复制诊断结果 / 导出」按钮
-- [ ] 历史诊断记录（需后端支持）
-- [ ] 大模型耗时较长时接 SSE 流式输出
+旧的单份文本诊断与一份 JD 对多份简历的批量筛选保留在源码中，和重构前一样没有主导航入口。前文对应接口说明供维护这些模块使用。

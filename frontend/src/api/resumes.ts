@@ -1,6 +1,7 @@
 import type { IngestTask, ResumeStatus, ResumeText } from "../types";
 import ingestMock from "../mock/ingest.json";
-import { ApiError, IS_MOCK_MODE, UPLOAD_TIMEOUT_MS, request, wait } from "./http";
+import { mockTasks } from "../lib/mockTasks";
+import { ApiError, toApiError, IS_MOCK_MODE, UPLOAD_TIMEOUT_MS, request, wait } from "./http";
 
 /** 单批最多 20 份 */
 export const MAX_FILES = 20;
@@ -45,17 +46,17 @@ export function fileTypeLabel(name: string): string {
 
 const MOCK_TASK: IngestTask = ingestMock as IngestTask;
 
-/** mock 下记录每个任务的轮询次数，用来模拟进度推进 */
-const mockPollCount = new Map<string, number>();
-/** mock 下记录每个任务上传了几份，单份上传时不能返回 8 份样例 */
-const mockFileCount = new Map<string, number>();
+const mockUploads = mockTasks<{ names: string[]; polls: number }>("uploads");
 
 function mockIngestStep(taskId: string): IngestTask {
-  const times = (mockPollCount.get(taskId) ?? 0) + 1;
-  mockPollCount.set(taskId, times);
-
-  const count = mockFileCount.get(taskId) ?? MOCK_TASK.items.length;
-  const pool = MOCK_TASK.items.slice(0, Math.max(1, count));
+  const task = mockUploads.get(taskId);
+  if (!Array.isArray(task?.names)) throw toApiError({ detail: "演示简历已失效，请重新上传。" }, 404);
+  const times = task.polls + 1;
+  if (times <= 3) mockUploads.set(taskId, { ...task, polls: times });
+  const count = task.names.length;
+  const pool = MOCK_TASK.items.slice(0, count).map((item, index) => ({
+    ...item, name: task.names[index], resume_id: count === 1 ? taskId : item.resume_id,
+  }));
 
   if (times === 1) {
     return {
@@ -83,8 +84,7 @@ export async function uploadResumes(files: File[]): Promise<{ task_id: string }>
   if (IS_MOCK_MODE) {
     await wait(1200);
     const taskId = `mock-ingest-${Date.now()}`;
-    mockPollCount.set(taskId, 0);
-    mockFileCount.set(taskId, files.length);
+    mockUploads.set(taskId, { names: files.map(file => file.name), polls: 0 });
     return { task_id: taskId };
   }
 
@@ -187,6 +187,7 @@ export async function getIngestTasks(
 export async function getIngestTask(taskId: string, signal?: AbortSignal): Promise<IngestTask> {
   if (IS_MOCK_MODE) {
     await wait(300);
+    signal?.throwIfAborted();
     return mockIngestStep(taskId);
   }
   return request<IngestTask>(`/api/tasks/${encodeURIComponent(taskId)}`, { signal });

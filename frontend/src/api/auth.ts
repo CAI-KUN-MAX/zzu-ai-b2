@@ -1,4 +1,10 @@
-import { ApiError, request } from "./http";
+import { ApiError, IS_MOCK_MODE, request } from "./http";
+
+// Offline identities are only for exercising the UI. No password leaves the form or is persisted.
+const MOCK_USER_KEY = "offer.demo.user";
+function demoUser(username: string) {
+  return { username, id: `demo-${username}` };
+}
 
 export interface AuthUser {
   id: string;
@@ -23,6 +29,12 @@ export function normalizeUsername(raw: string): string {
 
 /** 返回 null 表示确实未登录；网络或服务异常一律抛出，交给页面重试 */
 export async function fetchMe(): Promise<AuthUser | null> {
+  if (IS_MOCK_MODE) {
+    try {
+      const name = sessionStorage.getItem(MOCK_USER_KEY);
+      return name && USERNAME_PATTERN.test(name) ? demoUser(name) : null;
+    } catch { return null; }
+  }
   try {
     const data = await request<{ authenticated: boolean; user: unknown }>("/api/auth/me", { method: "GET" });
     if (data.authenticated === false && data.user === null) return null;
@@ -37,6 +49,11 @@ export async function fetchMe(): Promise<AuthUser | null> {
 }
 
 async function postAuth(path: string, payload: Record<string, unknown>): Promise<AuthUser> {
+  if (IS_MOCK_MODE) {
+    const username = String(payload.username);
+    sessionStorage.setItem(MOCK_USER_KEY, username);
+    return demoUser(username);
+  }
   const data = await request<{ user: unknown }>(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -58,5 +75,6 @@ export function register(username: string, password: string): Promise<AuthUser> 
 }
 
 export async function logout(): Promise<void> {
+  if (IS_MOCK_MODE) return sessionStorage.removeItem(MOCK_USER_KEY);
   await request<unknown>("/api/auth/logout", { method: "POST" });
 }

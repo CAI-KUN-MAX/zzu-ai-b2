@@ -6,7 +6,8 @@ import type {
   InterviewSession,
 } from "../types";
 import interviewMock from "../mock/interview.json";
-import { ApiError, IS_MOCK_MODE, request, wait } from "./http";
+import { mockTasks } from "../lib/mockTasks";
+import { ApiError, toApiError, IS_MOCK_MODE, request, wait } from "./http";
 
 /** 面试单轮要走完整的大模型生成，给足 90 秒 */
 export const INTERVIEW_TIMEOUT_MS = Number(import.meta.env.VITE_API_INTERVIEW_TIMEOUT ?? 90000);
@@ -23,12 +24,26 @@ interface MockData {
 
 const MOCK = interviewMock as MockData;
 
-/** mock 下每个会话的当前进度 */
-const mockRound = new Map<string, number>();
-/** mock 下已返回过的结果，保证同一题重试返回同一份反馈 */
-const mockAnswered = new Map<string, Map<string, InterviewAnswerResult>>();
+// Mock answers stay in the current tab; real answers are recovered from the server.
+const practice = mockTasks<string[]>("interview", true);
+function readPractice(id: string) {
+  const answers = practice.get(id);
+  if (!Array.isArray(answers)) throw toApiError({ detail: "会话已失效，请重新开始。" }, 410);
+  return answers;
+}
 
 export async function recoverInterview(id: string): Promise<InterviewRecovery> {
+  if (IS_MOCK_MODE) {
+    await wait(200);
+    const answers = readPractice(id);
+    const question = mockQuestion(answers.length);
+    return {
+      interview_id: id, max_rounds: MOCK.max_rounds, question,
+      status: question ? "active" : "completed",
+      round: question ? answers.length + 1 : answers.length,
+      turns: answers.map((answer, i) => ({ question: MOCK.questions[i], answer, feedback: MOCK.feedback[i] })),
+    };
+  }
   return request<InterviewRecovery>(`/api/interviews/${encodeURIComponent(id)}`);
 }
 
@@ -48,8 +63,7 @@ export async function createInterview(
   if (IS_MOCK_MODE) {
     await wait(1200);
     const id = `mock-iv-${Date.now()}`;
-    mockRound.set(id, 0);
-    mockAnswered.set(id, new Map());
+    practice.set(id, []);
     return {
       interview_id: id,
       status: "active",
@@ -77,24 +91,14 @@ export async function submitAnswer(
   if (IS_MOCK_MODE) {
     await wait(1500);
 
-    const round = mockRound.get(interviewId);
-    if (round === undefined) {
-      throw new ApiError("会话已失效，请重新开始");
-    }
-
-    // 同一题重试：直接返回上次结果，不重复推进轮次
-    const cache = mockAnswered.get(interviewId);
-    const cached = cache?.get(questionId);
-    if (cached) return cached;
-
+    const answers = readPractice(interviewId);
     const index = MOCK.questions.findIndex((q) => q.id === questionId);
-    if (index === -1 || index !== round) {
-      throw new ApiError("会话已失效，请重新开始");
-    }
+    if (index < 0 || index > answers.length) throw toApiError({ detail: "会话已失效，请重新开始。" }, 410);
+    if (index === answers.length) practice.set(interviewId, [...answers, answerText]);
 
     const nextIndex = index + 1;
     const nextQuestion = mockQuestion(nextIndex);
-    const result: InterviewAnswerResult = {
+    return {
       interview_id: interviewId,
       status: nextQuestion ? "active" : "completed",
       round: index + 1,
@@ -107,10 +111,6 @@ export async function submitAnswer(
       next_question: nextQuestion,
     };
 
-    cache?.set(questionId, result);
-    mockRound.set(interviewId, nextIndex);
-
-    return result;
   }
 
   return request<InterviewAnswerResult>(

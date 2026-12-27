@@ -1,0 +1,133 @@
+.ui-button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space);
+  padding: 0 21px;
+  min-height: 44px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 550;
+  line-height: 1.35;
+  text-align: center;
+  white-space: nowrap;
+  transition: background-color var(--fast), color var(--fast), opacity var(--fast), transform var(--fast) var(--ease);
+}
+.ui-button:disabled { opacity: .48; }
+.ui-button[aria-busy] { cursor: progress; opacity: .9; }
+.ui-primary { background: var(--primary); color: var(--on-primary); }
+.ui-secondary { background: var(--subtle); color: var(--ink); }
+.ui-danger { background: var(--red); color: var(--surface); }
+.ui-ghost { color: var(--ink); }
+.ui-link { color: var(--accent); }
+.ui-sm { font-size: 14px; padding-inline: 16px; min-height: 36px; gap: 6px; }
+.ui-lg { font-size: 17px; min-height: 50px; padding-inline: 28px; }
+.ui-icon { min-height: 40px; width: 40px; padding: 0; flex-shrink: 0; }
+.ui-button.ui-link { padding-inline: 0; }
+@media (hover:hover) {
+  .ui-primary:enabled:hover { background-color: var(--primary-hover); }
+  .ui-secondary:enabled:hover { background-color: color-mix(in srgb, var(--ink) 6%, var(--subtle)); }
+  .ui-ghost:enabled:hover { background-color: var(--hover); }
+  .ui-link:enabled:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .ui-danger:enabled:hover { opacity: .85; }
+}
+.ui-input {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  min-height: 46px;
+  padding: 9px 14px;
+  font-size: 16px;
+  background: var(--surface);
+  transition: box-shadow var(--fast), border-color var(--fast);
+}
+.ui-input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--tint); }
+.ui-input:disabled { opacity: .65; }
+.ui-input[aria-invalid=true] { border-color: var(--red); }
+.ui-dialog {
+  --dialog-width: 600px;
+  width: min(var(--dialog-width), calc(100vw - 32px));
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.ui-dialog-sm { --dialog-width: 420px; }
+.ui-dialog-lg { --dialog-width: 860px; }
+.ui-dialog[open] { animation: modal-in var(--duration) var(--ease); }
+.ui-dialog::backdrop { background: var(--scrim); backdrop-filter: blur(5px); animation: veil var(--fast); }
+.ui-dialog[data-closing], .ui-dialog[data-closing]::backdrop {
+  animation-direction: reverse;
+  animation-duration: var(--fast);
+  animation-fill-mode: both;
+}
+.ui-dialog[data-closing] { animation-name: modal-out; animation-direction: normal; pointer-events: none; }
+@keyframes veil { from { opacity: 0; } }
+@keyframes modal-in { from { opacity: 0; transform: translateY(12px) scale(.975); } }
+@keyframes modal-out { to { opacity: 0; transform: translateY(8px) scale(.98); } }
+.ui-dialog-frame { display: flex; flex-direction: column; max-height: calc(100dvh - 72px); }
+.ui-dialog-frame > header, .ui-dialog-frame > footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 24px;
+  flex: none;
+}
+.ui-dialog-frame > header { justify-content: space-between; }
+.ui-dialog-frame > header > h2 { font-size: 21px; line-height: 1.35; }
+.ui-dialog-frame > footer { justify-content: flex-end; border-top: 1px solid var(--line); }
+.ui-dialog-body { padding: 0 24px 24px; overflow-y: auto; overscroll-behavior: contain; }
+.ui-skeleton {
+  display: block;
+  border-radius: 8px;
+  height: 1em;
+  background: var(--hover);
+  animation: breathing 1.25s ease-in-out infinite alternate;
+}
+@keyframes breathing { to { opacity: .4; } }
+.ui-empty { padding: 56px 24px; display: grid; justify-items: center; gap: 12px; text-align: center; }
+.ui-empty h2 { font-size: 20px; }
+.ui-empty p { color: var(--muted); max-width: 26em; font-size: 15px; line-height: 1.7; }
+.ui-empty-icon { color: var(--accent); margin-bottom: var(--space); }
+.ui-empty .ui-button { margin-top: var(--space); }
+.ui-ring { position: relative; display: grid; place-items: center; flex-shrink: 0; }
+.ui-ring > svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.ui-ring-arc { animation: ring-in 340ms var(--ease); transition: stroke-dashoffset 320ms var(--ease); }
+@keyframes ring-in { from { stroke-dashoffset: 100; } }
+.ui-toasts {
+  pointer-events: none;
+  position: fixed;
+  z-index: 95;
+  inset: auto var(--gutter) calc(var(--bottom-nav) + 24px);
+  display: flex;
+  justify-content: center;
+}
+.ui-toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  background: var(--ink);
+  color: var(--surface);
+  box-shadow: var(--shadow-sm);
+  border-radius: 24px;
+  font-size: 14px;
+}
+@media (max-width: 600px) {
+  .ui-dialog {
+    margin: auto auto 0;
+    width: 100%;
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+  .ui-dialog-frame { max-height: calc(100dvh - 32px); padding-bottom: env(safe-area-inset-bottom); }
+  .ui-dialog-body, .ui-dialog-frame > header, .ui-dialog-frame > footer { padding-inline: var(--gutter); }
+  .ui-dialog-frame > footer { flex-wrap: wrap; padding-block: 16px; }
+  .ui-dialog-frame > header > h2 { font-size: 19px; }
+}

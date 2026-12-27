@@ -3,11 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <script>
+      // Select the initial palette before CSS paints, even when storage is blocked.
+      let mode
+      try { mode = localStorage.getItem("offer.theme") } catch {}
+      document.documentElement.dataset.theme = mode === "dark" || mode === "light"
+        ? mode : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
+    </script>
     <title>Offer · 简历与岗位匹配</title>
     <meta
       name="description"
-      content="粘贴简历与岗位 JD，一键获得匹配度诊断、维度得分、亮点与缺口分析。"
+      content="上传简历，获取岗位推荐或自主选岗。对比匹配结果，阅读简历诊断，练习五轮模拟面试。"
     />
   </head>
   <body>

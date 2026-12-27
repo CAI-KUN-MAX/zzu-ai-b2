@@ -6,7 +6,7 @@ import {
   register as apiRegister,
   type AuthUser,
 } from "../api/auth";
-import { ApiError } from "../api/http";
+import { ApiError, IS_MOCK_MODE } from "../api/http";
 import { setStorageScope } from "./jobMatchStorage";
 
 export type AuthStatus = "loading" | "anonymous" | "authenticated" | "error";
@@ -34,7 +34,8 @@ export function useAuth() {
   const submitting = useRef(false);
 
   const applyUser = useCallback((user: AuthUser | null) => {
-    setStorageScope(user ? `user:${user.username}` : "guest");
+    const scope = user ? `user:${user.username}` : "guest";
+    setStorageScope(IS_MOCK_MODE ? `demo:${scope}` : scope);
     setState((prev) => ({
       status: user ? "authenticated" : "anonymous",
       user,

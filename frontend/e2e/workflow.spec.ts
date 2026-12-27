@@ -1,0 +1,117 @@
+import { expect, test, type Page } from "@playwright/test";
+
+function button(page: Page, name: string) {
+  return page.getByRole("button", { name, exact: true });
+}
+
+async function upload(page: Page) {
+  // Mock mode only uses the file name. No real résumé data is included.
+  await page.getByLabel("选择简历文件").setInputFiles({
+    name: "练习简历.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 mock"),
+  });
+  await expect(button(page, "为我推荐岗位")).toBeEnabled();
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("演示数据", { exact: true })).toBeVisible();
+});
+
+test("推荐排序、对比、诊断、刷新恢复与五轮面试", async ({ page }) => {
+  await upload(page);
+  await button(page, "为我推荐岗位").click();
+  const ranking = page.getByRole("list", { name: "按匹配分从高到低排序" });
+  await expect(ranking.getByRole("button")).toHaveCount(6);
+  await expect(ranking.getByRole("button").first()).toHaveAccessibleName(/第 1 名，前端开发工程师，88 分/);
+
+  await page.reload();
+  await expect(ranking.getByRole("button")).toHaveCount(6);
+  await button(page, "岗位对比").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("tab", { name: "岗位详情" }).click();
+  await expect(page.getByRole("tabpanel")).toContainText("岗位职责");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("tabpanel", { name: "简历诊断" })).toContainText("技术栈完全命中");
+
+  await button(page, "开始模拟面试").click();
+  await button(page, "开始第 1 轮").click();
+  const answer = page.getByRole("textbox", { name: "你的回答" });
+  const progress = page.getByRole("progressbar", { name: "面试进度" });
+  for (let n = 1; n <= 5; n++) {
+    await expect(progress).toHaveAttribute("aria-valuenow", String(n - 1));
+    await expect(answer).toHaveValue("");
+    await answer.fill("太短");
+    await expect(button(page, "提交回答")).toBeDisabled();
+    await answer.fill("第" + n + "轮，我先和后端确认字段类型，再使用模拟数据验证错误处理，最后通过联调确认。");
+    await answer.press("Control+Enter");
+    await expect(progress).toHaveAttribute("aria-valuenow", String(n));
+    if (n === 1) {
+      await button(page, "返回结果").click();
+      await button(page, "开始模拟面试").click();
+      await button(page, "查看第 1 轮反馈").click();
+      await expect(dialog).toContainText("先和后端确认字段类型");
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+    }
+  }
+  await expect(page.getByRole("heading", { name: "本次练习完成" })).toBeVisible();
+  await expect(button(page, "再练一遍")).toBeVisible();
+});
+
+test("演示账号与游客的简历互不覆盖", async ({ page }) => {
+  await upload(page);
+  await button(page, "登录").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.locator('input[name="username"]').fill("demo_user");
+  await dialog.locator('input[name="password"]').fill("demo_only");
+  await dialog.locator('button[type="submit"]').click();
+  await button(page, "账号菜单").click();
+  await expect(page.getByText("demo_user", { exact: true })).toBeVisible();
+  await expect(page.getByText("练习简历.pdf")).toHaveCount(0);
+  await button(page, "退出登录").click();
+  await dialog.getByRole("button", { name: /退出/ }).click();
+  await expect(button(page, "登录")).toBeVisible();
+  await expect(page.getByText("练习简历.pdf")).toBeVisible();
+});
+
+test("手机端文件校验、切换主题与刷新恢复", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByLabel("选择简历文件").setInputFiles({
+    name: "简历.txt", mimeType: "text/plain", buffer: Buffer.from("test"),
+  });
+  await expect(page.getByRole("alert")).toContainText("仅支持");
+  await button(page, "切换外观").click();
+  await button(page, "深色").click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await upload(page);
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(button(page, "为我推荐岗位")).toBeEnabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
+
+test("自主选岗、搜索、草稿和历史记录", async ({ page }) => {
+  await button(page, "自主选岗").click();
+  const search = page.getByRole("searchbox");
+  await search.fill("字节跳动");
+  const job = button(page, "前端开发工程师，字节跳动");
+  await job.click();
+  await expect(job).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await expect(job).toHaveAttribute("aria-pressed", "true");
+  await page.getByLabel("选择简历文件").setInputFiles({
+    name: "选岗.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 mock"),
+  });
+  await button(page, "开始匹配").click();
+  await expect(page.getByRole("button", { name: /第 1 名，前端开发工程师/ })).toBeVisible();
+  await button(page, "历史记录").click();
+  await page.getByRole("button", { name: /自主选岗.*选岗.pdf/ }).click();
+  await expect(page.getByRole("button", { name: /第 1 名，前端开发工程师/ })).toBeVisible();
+  await page.goBack();
+  await button(page, "清空记录").click();
+  await button(page, "确认清空").click();
+  await expect(page.getByRole("heading", { name: "还没有匹配记录" })).toBeVisible();
+});
