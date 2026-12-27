@@ -26,6 +26,9 @@ from app.routers.auth import router as auth_router
 from app.history_repository import HistoryRepository
 from app.history_service import HistoryService
 from app.routers.history import router as history_router
+from app.growth_repository import GrowthRepository
+from app.growth_service import GrowthService
+from app.routers.growth import router as growth_router
 
 
 @asynccontextmanager
@@ -40,9 +43,12 @@ async def lifespan(app):
     app.state.job_matches = JobMatchService(app.state.job_repository, app.state.match_jobs)
     app.state.interviews = InterviewService(app.state.store, app.state.match_jobs.llm_gate)
     app.state.history = HistoryService(HistoryRepository(app.state.store))
+    app.state.growth = GrowthService(GrowthRepository(app.state.store), app.state.match_jobs.llm_gate)
+    app.state.growth.start_recovery()
     try:
         yield
     finally:
+        await app.state.growth.close()
         await app.state.job_matches.close()
         await app.state.match_jobs.close()
         await app.state.ingest_jobs.close()
@@ -119,6 +125,7 @@ app.include_router(interviews_router)
 app.include_router(jobs_router)
 app.include_router(auth_router)
 app.include_router(history_router)
+app.include_router(growth_router)
 
 @app.get("/")
 def read_root():

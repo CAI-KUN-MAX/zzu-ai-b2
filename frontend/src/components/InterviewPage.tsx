@@ -28,6 +28,7 @@ interface InterviewPageProps {
   jobTitle?: string;
   /** 返回筛选结果页；原页面不卸载，展开状态与报告都还在 */
   onExit: (confirmedTips?: string[]) => void;
+  onOpenGrowth: (id: string) => void;
 }
 
 interface RoundRecord {
@@ -110,6 +111,7 @@ export function InterviewPage({
   jdText,
   jobTitle,
   onExit,
+  onOpenGrowth,
 }: InterviewPageProps) {
   const [phase, setPhase] = useState<Phase>("confirm");
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -618,6 +620,7 @@ export function InterviewPage({
               ) : null}
 
               <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+                {sessionId && !IS_MOCK_MODE ? <button type="button" className="picker-last" onClick={() => onOpenGrowth(sessionId)}>查看深度复盘与成长中心 →</button> : null}
                 <button
                   type="button"
                   onClick={handleRestart}

@@ -6,6 +6,7 @@ python-dotenv
 openai>=1.0
 python-multipart
 pypdf
+PyMuPDF>=1.24
 python-docx
 Pillow
 openpyxl

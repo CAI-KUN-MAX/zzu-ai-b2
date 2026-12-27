@@ -44,6 +44,7 @@ interface JobResultPageProps {
   /** 由 App 持有：侧栏要高亮「模拟面试」，点「匹配结果」时也要能退出面试 */
   interviewOpen: boolean;
   onInterviewOpenChange: (open: boolean) => void;
+  onOpenGrowth: (id: string) => void;
 }
 
 function Chip({ text, tone }: { text: string; tone: "hit" | "miss" }) {
@@ -707,6 +708,7 @@ export function JobResultPage({
   mode,
   interviewOpen,
   onInterviewOpenChange,
+  onOpenGrowth,
 }: JobResultPageProps) {
   const { data: task, error, transient, polling, retry } = useTask(getJobMatchTask, taskId);
   const [now, setNow] = useState(Date.now);
@@ -969,6 +971,7 @@ export function JobResultPage({
         resumeStatus={resumeStatus}
         jdText={interview.request.jd_text}
         jobTitle={interview.title}
+        onOpenGrowth={onOpenGrowth}
         onExit={(tips) => {
           if (tips && interview) setInterviewTips((previous) => {
             const next = { ...previous, [interview.jobId]: tips };

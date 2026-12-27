@@ -5,6 +5,7 @@ import { loadJobCatalogue } from "./lib/jobCatalogue";
 import { listJobs } from "./api/jobs";
 import { DOCUMENT_ACCEPT, IMAGE_ACCEPT, getIngestTask, uploadResumes, validateFiles } from "./api/resumes";
 import { HistoryPage } from "./components/HistoryPage";
+import { GrowthPage } from "./components/GrowthPage";
 import type { HistoryEntry } from "./api/history";
 import { JobCarousel } from "./components/JobCarousel";
 import { JobJdDialog } from "./components/JobJdDialog";
@@ -29,7 +30,7 @@ import type { IngestTask, Job, ResumeStatus } from "./types";
  * 文本诊断与简历筛选的页面文件仍在仓库里，只是不再作为主导航入口。
  */
 type MatchRecord = Omit<StoredJobMatch, "version">;
-type View = { name: "home" } | { name: "job" } | { name: "records" } | ({ name: "jobResult" } & MatchRecord);
+type View = { name: "home" } | { name: "job" } | { name: "records" } | { name: "growth"; interviewId?: string } | ({ name: "jobResult" } & MatchRecord);
 
 /** 结果页挂在 #result 上：刷新能恢复，手机返回手势能回到选岗页 */
 const RESULT_HASH = "#result";
@@ -297,6 +298,7 @@ export default function App() {
             <button className={view.name === "jobResult" && !interviewOpen ? "active" : ""} onClick={() => lastMatch && openResult(lastMatch)} disabled={!lastMatch}><span>◉</span>匹配结果</button>
             <button className={view.name === "jobResult" && interviewOpen ? "active" : ""} onClick={() => lastMatch && !(view.name === "jobResult" && interviewOpen) && openResult(lastMatch)} disabled={!lastMatch} title={lastMatch ? "先选择结果中的岗位开始面试" : "完成匹配后开始面试"}><span>♬</span>模拟面试</button>
             <button className={view.name === "records" ? "active" : ""} onClick={() => { clearHash(); setView({ name: "records" }); }}><span>▤</span>记录</button>
+            <button className={view.name === "growth" ? "active" : ""} onClick={() => { clearHash(); setView({ name: "growth" }); }}><span>◇</span>成长中心</button>
           </nav>
           <div className="offer-sidebar-note">
             历史记录保存在当前浏览器中，清除 Cookie 后可能无法找回。
@@ -413,9 +415,12 @@ export default function App() {
                   {lastMatch ? "继续练习 →" : "去选择岗位 →"}
                 </button>
               </section>
+              <section className="dashboard-panel dashboard-practice"><div><h2>个人成长中心</h2><p className="dashboard-copy">查看面试复盘、成长趋势与专项练习。</p></div><button className="dashboard-link" onClick={() => setView({ name: "growth" })}>查看成长 →</button></section>
             </main>
           ) : view.name === "records" ? (
-            <HistoryPage authenticated={auth.status === "authenticated"} onOpenMatch={openResult} onUseResume={useHistoryResume} />
+            <HistoryPage authenticated={auth.status === "authenticated"} onOpenMatch={openResult} onUseResume={useHistoryResume} onOpenGrowth={id => setView({ name: "growth", interviewId: id })} />
+          ) : view.name === "growth" ? (
+            <GrowthPage key={`${auth.status}:${auth.user?.username ?? "guest"}:${view.interviewId ?? ""}`} initialId={view.interviewId} />
           ) : view.name === "job" ? (
           <JobMatchPage
             onStartMatch={handleStartJobMatch}
@@ -447,6 +452,7 @@ export default function App() {
             onRestart={(taskId) => openResult({ ...view, taskId, savedAt: Date.now() })}
             interviewOpen={interviewOpen}
             onInterviewOpenChange={setInterviewOpen}
+            onOpenGrowth={id => setView({ name: "growth", interviewId: id })}
           />
         )}
         </div>

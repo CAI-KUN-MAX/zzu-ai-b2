@@ -6,6 +6,7 @@ interface HistoryPageProps {
   authenticated: boolean;
   onOpenMatch: (match: Omit<StoredJobMatch, "version">) => void;
   onUseResume: (entry: HistoryEntry) => void;
+  onOpenGrowth: (id: string) => void;
 }
 
 const FILTERS: { value: HistoryFilter; label: string }[] = [
@@ -30,7 +31,7 @@ function errorText(error: unknown) {
   return error instanceof Error ? error.message : "暂时无法加载记录，请稍后重试";
 }
 
-export function HistoryPage({ authenticated, onOpenMatch, onUseResume }: HistoryPageProps) {
+export function HistoryPage({ authenticated, onOpenMatch, onUseResume, onOpenGrowth }: HistoryPageProps) {
   const [kind, setKind] = useState<HistoryFilter>("all");
   const [page, setPage] = useState(1);
   const [attempt, setAttempt] = useState(0);
@@ -154,6 +155,7 @@ export function HistoryPage({ authenticated, onOpenMatch, onUseResume }: History
           {canUseResume ? <button type="button" className="picker-last mt-4" onClick={() => onUseResume(detail.entry)}>用这份简历匹配岗位 →</button> : null}
         </> : null}
         {detail.interview ? <>
+          {detail.interview.status === "completed" && detail.interview.turns.length === 5 ? <button type="button" className="picker-last mt-3" onClick={() => onOpenGrowth(detail.entry.id)}>查看或生成深度复盘 →</button> : null}
           <p className="picker-hint">简历：{detail.interview.resume_name || detail.entry.resume_name || "未记录名称"} · {STATUS_LABEL[detail.interview.status] ?? detail.interview.status}</p>
           {detail.interview.expired ? <p className="mt-2 text-xs text-amber-700">此面试会话已过期，历史问答和反馈仍可回看。</p> : <p className="mt-2 text-xs text-ink-500">以下为已保存的问答与反馈。</p>}
           <details className="mt-3 rounded-xl border border-surface-line p-3"><summary className="cursor-pointer text-sm">查看当时的岗位要求</summary><p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">{detail.interview.jd_text}</p></details>

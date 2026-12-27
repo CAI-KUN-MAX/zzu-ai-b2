@@ -104,7 +104,7 @@ class GuestAccessMiddleware(BaseHTTPMiddleware):
                     resources.extend(json.loads(task["payload"])["resume_ids"])
                 store.grant_guest(acl_id, resources)
                 response = Response(body, status_code=response.status_code, headers=dict(response.headers), media_type="application/json")
-        if path.startswith("/api/history"):
+        if path.startswith("/api/history") or path.startswith("/api/growth") or "/deep-report" in path:
             response.headers["Cache-Control"] = "no-store"
         if fresh:
             response.set_cookie(COOKIE, token, httponly=True, secure=request.url.scheme == "https", samesite="lax", max_age=86400 * 30)

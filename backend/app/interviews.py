@@ -631,6 +631,8 @@ class InterviewService:
                                            round=state["round"], feedback=feedback, next_question=next_question).model_dump()
             state["turns"].append(dict(question=state["question"], answer=answer, response=result))
             state["status"] = result["status"]
+            if state["status"] == "completed":
+                state["deep_report_auto"] = True
             if next_question:
                 state["question"] = next_question
                 state["round"] += 1
