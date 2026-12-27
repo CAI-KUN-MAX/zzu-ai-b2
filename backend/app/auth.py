@@ -46,6 +46,8 @@ class AuthStore:
                 CREATE TABLE IF NOT EXISTS auth_rate_limits (
                     bucket TEXT PRIMARY KEY, window INTEGER NOT NULL, attempts INTEGER NOT NULL
                 );
+                CREATE INDEX IF NOT EXISTS auth_sessions_user_id ON auth_sessions(user_id);
+                CREATE INDEX IF NOT EXISTS auth_sessions_expires_at ON auth_sessions(expires_at);
             """)
 
     def allow_attempt(self, address, action, limit=10, seconds=60):

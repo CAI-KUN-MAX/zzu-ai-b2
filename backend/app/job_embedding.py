@@ -1,13 +1,13 @@
 """Bounded cloud embeddings for one-resume-to-many-jobs ranking."""
 import asyncio
 import math
-import os
 
 from openai import AsyncOpenAI, APITimeoutError, APIStatusError
 
+from app.llm_client import BASE_URL, get_api_key, use_client
+
 MODEL = "embedding-3"
 DIMENSIONS = 1024
-BASE_URL = "https://open.bigmodel.cn/api/paas/v4/"
 CHUNK_SIZE = 512
 MAX_CHUNKS = 256
 BATCH_SIZE = 64
@@ -35,19 +35,18 @@ def combine(vectors, lengths):
     return [x / norm for x in result]
 
 
-async def similarities(resume, jobs, gate, *, usage=None, batch_size=BATCH_SIZE):
-    texts = [resume] + [job["jd_text"] for job in jobs]
+async def _encode_texts(texts, gate, *, usage=None, batch_size=BATCH_SIZE, timeout=TIMEOUT):
     groups = [chunks(text) for text in texts]
     flat = [chunk for group in groups for chunk in group]
     if not all(groups) or len(flat) > MAX_CHUNKS:
         raise EmbeddingError("input_too_large")
-    key = os.getenv("ZHIPUAI_API_KEY", "").strip()
+    key = get_api_key("ZHIPUAI_API_KEY")
     if not key:
         raise EmbeddingError("authentication_failed")
     try:
-        async with asyncio.timeout(TIMEOUT):
+        async with asyncio.timeout(timeout):
             async with gate:
-                async with AsyncOpenAI(api_key=key, base_url=BASE_URL, timeout=TIMEOUT, max_retries=0) as client:
+                async with use_client(key, timeout=timeout, base_url=BASE_URL, client_cls=AsyncOpenAI) as client:
                     vectors = []
                     for offset in range(0, len(flat), batch_size):
                         batch = flat[offset:offset + batch_size]
@@ -67,7 +66,7 @@ async def similarities(resume, jobs, gate, *, usage=None, batch_size=BATCH_SIZE)
             offset += len(group)
         if any(len(vector) != len(result[0]) for vector in result):
             raise EmbeddingError("invalid_vector")
-        return [max(-1.0, min(1.0, sum(a * b for a, b in zip(result[0], vector)))) for vector in result[1:]]
+        return result
     except (TimeoutError, APITimeoutError):
         raise EmbeddingError("timeout") from None
     except APIStatusError as exc:
@@ -85,6 +84,46 @@ async def similarities(resume, jobs, gate, *, usage=None, batch_size=BATCH_SIZE)
         raise
     except Exception:
         raise EmbeddingError("unavailable") from None
+
+
+async def embed_single(text, gate, *, usage=None, batch_size=BATCH_SIZE, timeout=TIMEOUT):
+    return (await _encode_texts([text], gate, usage=usage, batch_size=batch_size, timeout=timeout))[0]
+
+
+async def similarities(resume, jobs, gate, *, usage=None, batch_size=BATCH_SIZE, vector_index=None):
+    can_use_index = (
+        vector_index is not None
+        and getattr(vector_index, "available", False)
+        and getattr(vector_index, "model", "") == MODEL
+        and getattr(vector_index, "dimensions", 0) == DIMENSIONS
+    )
+    if not can_use_index:
+        result = await _encode_texts([resume] + [job["jd_text"] for job in jobs], gate, usage=usage, batch_size=batch_size)
+        return [max(-1.0, min(1.0, sum(a * b for a, b in zip(result[0], vector)))) for vector in result[1:]]
+
+    cached = {}
+    missing_jobs = []
+    for job in jobs:
+        vec = vector_index.get_vector(job["job_id"], job["jd_text"])
+        if vec is not None:
+            cached[job["job_id"]] = vec
+        else:
+            missing_jobs.append(job)
+
+    encoded = await _encode_texts(
+        [resume] + [job["jd_text"] for job in missing_jobs],
+        gate,
+        usage=usage,
+        batch_size=batch_size,
+    )
+    resume_vec = encoded[0]
+    for job, vec in zip(missing_jobs, encoded[1:]):
+        cached[job["job_id"]] = vec
+
+    return [
+        max(-1.0, min(1.0, float(sum(a * b for a, b in zip(resume_vec, cached[job["job_id"]])))))
+        for job in jobs
+    ]
 
 
 def apply(items, jobs, values):

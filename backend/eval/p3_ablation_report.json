@@ -1,0 +1,2052 @@
+{
+  "disclaimer": "规则预标注口径（含6条人工抽查修正）、内部工程参考，禁止对外宣称为人工标注准确率。",
+  "baseline_macro_p5": 0.8533,
+  "baseline_top5_spot_check": {
+    "syn_01_ai_app": [
+      {
+        "rank": 1,
+        "job_id": "crawl-e43bcc466c387cf936bdfcde",
+        "title": "27秋-AI应用开发工程师（AIOps）（北京）-5389(J12461)",
+        "company": "360集团",
+        "label": "强相关"
+      },
+      {
+        "rank": 2,
+        "job_id": "crawl-f6c6fe29913ae0eca2f7154c",
+        "title": "2027届-XMC-人工智能工程师(J11638)",
+        "company": "新芯股份",
+        "label": "强相关"
+      },
+      {
+        "rank": 3,
+        "job_id": "crawl-f8456049b0a4e3f22dfa7467",
+        "title": "【Wonder A】AI应用开发工程师（AI Agent方向）",
+        "company": "万兴科技集团股份有限公司",
+        "label": "强相关"
+      },
+      {
+        "rank": 4,
+        "job_id": "crawl-5a25275237b950f85a98bc67",
+        "title": "【2027校招】AI应用开发工程师",
+        "company": "联宝（合肥）电子科技有限公司",
+        "label": "强相关"
+      },
+      {
+        "rank": 5,
+        "job_id": "crawl-577ca069d8d5356d3c050fa2",
+        "title": "2027届校招-Agent开发工程师(J23759)",
+        "company": "神州数码集团",
+        "label": "强相关"
+      }
+    ],
+    "syn_03_java_backend": [
+      {
+        "rank": 1,
+        "job_id": "catl-3ba1526f8433bbcc29c67208",
+        "title": "数据分析平台建设\n-后端开发",
+        "company": "宁德时代",
+        "label": "强相关"
+      },
+      {
+        "rank": 2,
+        "job_id": "crawl-9bda4ba5ef8dc5311d8a6438",
+        "title": "SH项目组-车云通讯软件开发工程师（可实习）【2027届校招】(J20620)",
+        "company": "赛力斯集团",
+        "label": "强相关"
+      },
+      {
+        "rank": 3,
+        "job_id": "crawl-886c284d9a8c00cf7edf0a5d",
+        "title": "27秋-大数据平台研发工程师（北京）-5396(J12468)",
+        "company": "360集团",
+        "label": "强相关"
+      },
+      {
+        "rank": 4,
+        "job_id": "crawl-86fbbab24372e46c4d752973",
+        "title": "Java开发工程师(J14257)",
+        "company": "北京汽车集团有限公司",
+        "label": "强相关"
+      },
+      {
+        "rank": 5,
+        "job_id": "catl-44208f689b7093d80974a3f6",
+        "title": "全栈开发工程师 / 解决方案架构师（零碳方向）",
+        "company": "宁德时代",
+        "label": "弱相关"
+      }
+    ]
+  },
+  "grid_results": [
+    {
+      "weights": {
+        "rule": 1.0,
+        "bm25": 1.0,
+        "vec": 1.0
+      },
+      "weights_key": "(1.0,1.0,1.0)",
+      "l2_dist_from_equal": 0.0,
+      "macro_precision_at_5": 0.8667,
+      "total_strong_top5": 65,
+      "go_cpp_strong_top5": 2,
+      "embedded_strong_top5": 3,
+      "other_13_regressions": [],
+      "meets_threshold": false,
+      "per_resume": {
+        "syn_01_ai_app": {
+          "direction": "AI应用开发",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_02_ai_algo": {
+          "direction": "算法/机器学习",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_03_java_backend": {
+          "direction": "Java后端开发",
+          "baseline_strong_top5": 4,
+          "strong_top5": 4,
+          "delta": 0,
+          "precision_at_5": 0.8
+        },
+        "syn_04_go_cpp_backend": {
+          "direction": "Go/C++服务端开发",
+          "baseline_strong_top5": 2,
+          "strong_top5": 2,
+          "delta": 0,
+          "precision_at_5": 0.4
+        },
+        "syn_05_frontend": {
+          "direction": "Web前端开发",
+          "baseline_strong_top5": 4,
+          "strong_top5": 4,
+          "delta": 0,
+          "precision_at_5": 0.8
+        },
+        "syn_06_data_analyst": {
+          "direction": "数据分析",
+          "baseline_strong_top5": 4,
+          "strong_top5": 4,
+          "delta": 0,
+          "precision_at_5": 0.8
+        },
+        "syn_07_product_manager": {
+          "direction": "产品经理",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_08_qa_test": {
+          "direction": "软件测试/测开",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_09_embedded": {
+          "direction": "嵌入式开发",
+          "baseline_strong_top5": 2,
+          "strong_top5": 3,
+          "delta": 1,
+          "precision_at_5": 0.6
+        },
+        "syn_10_ui_ux": {
+          "direction": "UI/UX交互设计",
+          "baseline_strong_top5": 4,
+          "strong_top5": 4,
+          "delta": 0,
+          "precision_at_5": 0.8
+        },
+        "syn_11_finance_audit": {
+          "direction": "财务/审计",
+          "baseline_strong_top5": 4,
+          "strong_top5": 4,
+          "delta": 0,
+          "precision_at_5": 0.8
+        },
+        "syn_12_marketing_ops": {
+          "direction": "市场/运营",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_13_mech_hardware": {
+          "direction": "机械/结构设计",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_14_chem_material": {
+          "direction": "化工/新能源材料",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_15_legal": {
+          "direction": "法务/合规",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        }
+      },
+      "go_cpp_top5": [
+        {
+          "rank": 1,
+          "job_id": "catl-3ba1526f8433bbcc29c67208",
+          "title": "数据分析平台建设\n-后端开发",
+          "company": "宁德时代",
+          "label": "强相关",
+          "rule_score": 66,
+          "intent_bonus": 20,
+          "vector_sim": 0.7661,
+          "jd_len": 581
+        },
+        {
+          "rank": 2,
+          "job_id": "zte-0453e187c8cebca122cc2763",
+          "title": "软件开发工程师",
+          "company": "中兴通讯股份有限公司",
+          "label": "弱相关",
+          "rule_score": 55,
+          "intent_bonus": 0,
+          "vector_sim": 0.7725,
+          "jd_len": 6353
+        },
+        {
+          "rank": 3,
+          "job_id": "tencent-2086660245152776192",
+          "title": "AI 原生多模数据库管控研发工程师",
+          "company": "腾讯（CSIG）",
+          "label": "弱相关",
+          "rule_score": 46,
+          "intent_bonus": 0,
+          "vector_sim": 0.7699,
+          "jd_len": 681
+        },
+        {
+          "rank": 4,
+          "job_id": "zte-2a7352574e5bc8e477171768",
+          "title": "软件开发工程师（实习生）",
+          "company": "中兴通讯股份有限公司",
+          "label": "弱相关",
+          "rule_score": 51,
+          "intent_bonus": 0,
+          "vector_sim": 0.7719,
+          "jd_len": 4376
+        },
+        {
+          "rank": 5,
+          "job_id": "tencent-2121174204811493376",
+          "title": "Agent安全后台研发工程师",
+          "company": "腾讯（CSIG）",
+          "label": "强相关",
+          "rule_score": 54,
+          "intent_bonus": 0,
+          "vector_sim": 0.76,
+          "jd_len": 544
+        }
+      ],
+      "embedded_top5": [
+        {
+          "rank": 1,
+          "job_id": "crawl-d819586b863d4ee71617672f",
+          "title": "【2027校招】驱动开发工程师",
+          "company": "联宝（合肥）电子科技有限公司",
+          "label": "强相关",
+          "rule_score": 72,
+          "intent_bonus": 20,
+          "vector_sim": 0.757,
+          "jd_len": 811
+        },
+        {
+          "rank": 2,
+          "job_id": "crawl-8c3fbce8bea2327dd489cbb4",
+          "title": "MCU开发工程师（2027届）(J10940)",
+          "company": "深圳市越疆科技股份有限公司",
+          "label": "强相关",
+          "rule_score": 84,
+          "intent_bonus": 20,
+          "vector_sim": 0.7479,
+          "jd_len": 451
+        },
+        {
+          "rank": 3,
+          "job_id": "zte-0453e187c8cebca122cc2763",
+          "title": "软件开发工程师",
+          "company": "中兴通讯股份有限公司",
+          "label": "弱相关",
+          "rule_score": 59,
+          "intent_bonus": 0,
+          "vector_sim": 0.7725,
+          "jd_len": 6353
+        },
+        {
+          "rank": 4,
+          "job_id": "zte-2a7352574e5bc8e477171768",
+          "title": "软件开发工程师（实习生）",
+          "company": "中兴通讯股份有限公司",
+          "label": "弱相关",
+          "rule_score": 47,
+          "intent_bonus": 0,
+          "vector_sim": 0.7661,
+          "jd_len": 4376
+        },
+        {
+          "rank": 5,
+          "job_id": "crawl-a9cf17c7663e7cdda472ef9c",
+          "title": "嵌入式开发工程师【2027届秋招】(J72589)",
+          "company": "贝壳找房",
+          "label": "强相关",
+          "rule_score": 62,
+          "intent_bonus": 20,
+          "vector_sim": 0.7823,
+          "jd_len": 1168
+        }
+      ],
+      "zte_long_ranks_top50": {
+        "syn_04_go_cpp_backend": [
+          {
+            "rank": 2,
+            "title": "软件开发工程师",
+            "jd_len": 6353
+          },
+          {
+            "rank": 4,
+            "title": "软件开发工程师（实习生）",
+            "jd_len": 4376
+          },
+          {
+            "rank": 38,
+            "title": "算法工程师（实习生）",
+            "jd_len": 8071
+          }
+        ],
+        "syn_09_embedded": [
+          {
+            "rank": 3,
+            "title": "软件开发工程师",
+            "jd_len": 6353
+          },
+          {
+            "rank": 4,
+            "title": "软件开发工程师（实习生）",
+            "jd_len": 4376
+          },
+          {
+            "rank": 6,
+            "title": "算法工程师（实习生）",
+            "jd_len": 8071
+          },
+          {
+            "rank": 39,
+            "title": "AI算法工程师（实习生）",
+            "jd_len": 6084
+          },
+          {
+            "rank": 42,
+            "title": "AI算法工程师",
+            "jd_len": 5273
+          }
+        ]
+      },
+      "spot_check_top5": {
+        "syn_01_ai_app": [
+          {
+            "rank": 1,
+            "job_id": "crawl-e43bcc466c387cf936bdfcde",
+            "title": "27秋-AI应用开发工程师（AIOps）（北京）-5389(J12461)",
+            "company": "360集团",
+            "label": "强相关",
+            "rule_score": 100,
+            "intent_bonus": 18,
+            "vector_sim": 0.8199,
+            "jd_len": 1664
+          },
+          {
+            "rank": 2,
+            "job_id": "crawl-f6c6fe29913ae0eca2f7154c",
+            "title": "2027届-XMC-人工智能工程师(J11638)",
+            "company": "新芯股份",
+            "label": "强相关",
+            "rule_score": 97,
+            "intent_bonus": 20,
+            "vector_sim": 0.8227,
+            "jd_len": 782
+          },
+          {
+            "rank": 3,
+            "job_id": "crawl-f8456049b0a4e3f22dfa7467",
+            "title": "【Wonder A】AI应用开发工程师（AI Agent方向）",
+            "company": "万兴科技集团股份有限公司",
+            "label": "强相关",
+            "rule_score": 88,
+            "intent_bonus": 20,
+            "vector_sim": 0.8255,
+            "jd_len": 951
+          },
+          {
+            "rank": 4,
+            "job_id": "crawl-5a25275237b950f85a98bc67",
+            "title": "【2027校招】AI应用开发工程师",
+            "company": "联宝（合肥）电子科技有限公司",
+            "label": "强相关",
+            "rule_score": 95,
+            "intent_bonus": 20,
+            "vector_sim": 0.7986,
+            "jd_len": 911
+          },
+          {
+            "rank": 5,
+            "job_id": "crawl-577ca069d8d5356d3c050fa2",
+            "title": "2027届校招-Agent开发工程师(J23759)",
+            "company": "神州数码集团",
+            "label": "强相关",
+            "rule_score": 91,
+            "intent_bonus": 20,
+            "vector_sim": 0.8126,
+            "jd_len": 1453
+          }
+        ],
+        "syn_03_java_backend": [
+          {
+            "rank": 1,
+            "job_id": "catl-3ba1526f8433bbcc29c67208",
+            "title": "数据分析平台建设\n-后端开发",
+            "company": "宁德时代",
+            "label": "强相关",
+            "rule_score": 82,
+            "intent_bonus": 20,
+            "vector_sim": 0.7623,
+            "jd_len": 581
+          },
+          {
+            "rank": 2,
+            "job_id": "crawl-9bda4ba5ef8dc5311d8a6438",
+            "title": "SH项目组-车云通讯软件开发工程师（可实习）【2027届校招】(J20620)",
+            "company": "赛力斯集团",
+            "label": "强相关",
+            "rule_score": 71,
+            "intent_bonus": 0,
+            "vector_sim": 0.7674,
+            "jd_len": 1018
+          },
+          {
+            "rank": 3,
+            "job_id": "crawl-886c284d9a8c00cf7edf0a5d",
+            "title": "27秋-大数据平台研发工程师（北京）-5396(J12468)",
+            "company": "360集团",
+            "label": "强相关",
+            "rule_score": 45,
+            "intent_bonus": 0,
+            "vector_sim": 0.7791,
+            "jd_len": 883
+          },
+          {
+            "rank": 4,
+            "job_id": "crawl-86fbbab24372e46c4d752973",
+            "title": "Java开发工程师(J14257)",
+            "company": "北京汽车集团有限公司",
+            "label": "强相关",
+            "rule_score": 47,
+            "intent_bonus": 0,
+            "vector_sim": 0.7684,
+            "jd_len": 409
+          },
+          {
+            "rank": 5,
+            "job_id": "catl-44208f689b7093d80974a3f6",
+            "title": "全栈开发工程师 / 解决方案架构师（零碳方向）",
+            "company": "宁德时代",
+            "label": "弱相关",
+            "rule_score": 71,
+            "intent_bonus": 0,
+            "vector_sim": 0.732,
+            "jd_len": 805
+          }
+        ]
+      }
+    },
+    {
+      "weights": {
+        "rule": 1.3,
+        "bm25": 0.8,
+        "vec": 1.0
+      },
+      "weights_key": "(1.3,0.8,1.0)",
+      "l2_dist_from_equal": 0.3606,
+      "macro_precision_at_5": 0.88,
+      "total_strong_top5": 66,
+      "go_cpp_strong_top5": 2,
+      "embedded_strong_top5": 3,
+      "other_13_regressions": [],
+      "meets_threshold": false,
+      "per_resume": {
+        "syn_01_ai_app": {
+          "direction": "AI应用开发",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_02_ai_algo": {
+          "direction": "算法/机器学习",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_03_java_backend": {
+          "direction": "Java后端开发",
+          "baseline_strong_top5": 4,
+          "strong_top5": 4,
+          "delta": 0,
+          "precision_at_5": 0.8
+        },
+        "syn_04_go_cpp_backend": {
+          "direction": "Go/C++服务端开发",
+          "baseline_strong_top5": 2,
+          "strong_top5": 2,
+          "delta": 0,
+          "precision_at_5": 0.4
+        },
+        "syn_05_frontend": {
+          "direction": "Web前端开发",
+          "baseline_strong_top5": 4,
+          "strong_top5": 4,
+          "delta": 0,
+          "precision_at_5": 0.8
+        },
+        "syn_06_data_analyst": {
+          "direction": "数据分析",
+          "baseline_strong_top5": 4,
+          "strong_top5": 4,
+          "delta": 0,
+          "precision_at_5": 0.8
+        },
+        "syn_07_product_manager": {
+          "direction": "产品经理",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_08_qa_test": {
+          "direction": "软件测试/测开",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_09_embedded": {
+          "direction": "嵌入式开发",
+          "baseline_strong_top5": 2,
+          "strong_top5": 3,
+          "delta": 1,
+          "precision_at_5": 0.6
+        },
+        "syn_10_ui_ux": {
+          "direction": "UI/UX交互设计",
+          "baseline_strong_top5": 4,
+          "strong_top5": 5,
+          "delta": 1,
+          "precision_at_5": 1.0
+        },
+        "syn_11_finance_audit": {
+          "direction": "财务/审计",
+          "baseline_strong_top5": 4,
+          "strong_top5": 4,
+          "delta": 0,
+          "precision_at_5": 0.8
+        },
+        "syn_12_marketing_ops": {
+          "direction": "市场/运营",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_13_mech_hardware": {
+          "direction": "机械/结构设计",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_14_chem_material": {
+          "direction": "化工/新能源材料",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_15_legal": {
+          "direction": "法务/合规",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        }
+      },
+      "go_cpp_top5": [
+        {
+          "rank": 1,
+          "job_id": "catl-3ba1526f8433bbcc29c67208",
+          "title": "数据分析平台建设\n-后端开发",
+          "company": "宁德时代",
+          "label": "强相关",
+          "rule_score": 66,
+          "intent_bonus": 20,
+          "vector_sim": 0.7661,
+          "jd_len": 581
+        },
+        {
+          "rank": 2,
+          "job_id": "zte-0453e187c8cebca122cc2763",
+          "title": "软件开发工程师",
+          "company": "中兴通讯股份有限公司",
+          "label": "弱相关",
+          "rule_score": 55,
+          "intent_bonus": 0,
+          "vector_sim": 0.7725,
+          "jd_len": 6353
+        },
+        {
+          "rank": 3,
+          "job_id": "tencent-2121174204811493376",
+          "title": "Agent安全后台研发工程师",
+          "company": "腾讯（CSIG）",
+          "label": "强相关",
+          "rule_score": 54,
+          "intent_bonus": 0,
+          "vector_sim": 0.76,
+          "jd_len": 544
+        },
+        {
+          "rank": 4,
+          "job_id": "zte-2a7352574e5bc8e477171768",
+          "title": "软件开发工程师（实习生）",
+          "company": "中兴通讯股份有限公司",
+          "label": "弱相关",
+          "rule_score": 51,
+          "intent_bonus": 0,
+          "vector_sim": 0.7719,
+          "jd_len": 4376
+        },
+        {
+          "rank": 5,
+          "job_id": "crawl-9bda4ba5ef8dc5311d8a6438",
+          "title": "SH项目组-车云通讯软件开发工程师（可实习）【2027届校招】(J20620)",
+          "company": "赛力斯集团",
+          "label": "弱相关",
+          "rule_score": 51,
+          "intent_bonus": 0,
+          "vector_sim": 0.7653,
+          "jd_len": 1018
+        }
+      ],
+      "embedded_top5": [
+        {
+          "rank": 1,
+          "job_id": "crawl-d819586b863d4ee71617672f",
+          "title": "【2027校招】驱动开发工程师",
+          "company": "联宝（合肥）电子科技有限公司",
+          "label": "强相关",
+          "rule_score": 72,
+          "intent_bonus": 20,
+          "vector_sim": 0.757,
+          "jd_len": 811
+        },
+        {
+          "rank": 2,
+          "job_id": "crawl-8c3fbce8bea2327dd489cbb4",
+          "title": "MCU开发工程师（2027届）(J10940)",
+          "company": "深圳市越疆科技股份有限公司",
+          "label": "强相关",
+          "rule_score": 84,
+          "intent_bonus": 20,
+          "vector_sim": 0.7479,
+          "jd_len": 451
+        },
+        {
+          "rank": 3,
+          "job_id": "zte-0453e187c8cebca122cc2763",
+          "title": "软件开发工程师",
+          "company": "中兴通讯股份有限公司",
+          "label": "弱相关",
+          "rule_score": 59,
+          "intent_bonus": 0,
+          "vector_sim": 0.7725,
+          "jd_len": 6353
+        },
+        {
+          "rank": 4,
+          "job_id": "zte-2a7352574e5bc8e477171768",
+          "title": "软件开发工程师（实习生）",
+          "company": "中兴通讯股份有限公司",
+          "label": "弱相关",
+          "rule_score": 47,
+          "intent_bonus": 0,
+          "vector_sim": 0.7661,
+          "jd_len": 4376
+        },
+        {
+          "rank": 5,
+          "job_id": "crawl-a9cf17c7663e7cdda472ef9c",
+          "title": "嵌入式开发工程师【2027届秋招】(J72589)",
+          "company": "贝壳找房",
+          "label": "强相关",
+          "rule_score": 62,
+          "intent_bonus": 20,
+          "vector_sim": 0.7823,
+          "jd_len": 1168
+        }
+      ],
+      "zte_long_ranks_top50": {
+        "syn_04_go_cpp_backend": [
+          {
+            "rank": 2,
+            "title": "软件开发工程师",
+            "jd_len": 6353
+          },
+          {
+            "rank": 4,
+            "title": "软件开发工程师（实习生）",
+            "jd_len": 4376
+          },
+          {
+            "rank": 46,
+            "title": "算法工程师（实习生）",
+            "jd_len": 8071
+          }
+        ],
+        "syn_09_embedded": [
+          {
+            "rank": 3,
+            "title": "软件开发工程师",
+            "jd_len": 6353
+          },
+          {
+            "rank": 4,
+            "title": "软件开发工程师（实习生）",
+            "jd_len": 4376
+          },
+          {
+            "rank": 6,
+            "title": "算法工程师（实习生）",
+            "jd_len": 8071
+          },
+          {
+            "rank": 43,
+            "title": "AI算法工程师（实习生）",
+            "jd_len": 6084
+          },
+          {
+            "rank": 48,
+            "title": "AI算法工程师",
+            "jd_len": 5273
+          }
+        ]
+      },
+      "spot_check_top5": {
+        "syn_01_ai_app": [
+          {
+            "rank": 1,
+            "job_id": "crawl-e43bcc466c387cf936bdfcde",
+            "title": "27秋-AI应用开发工程师（AIOps）（北京）-5389(J12461)",
+            "company": "360集团",
+            "label": "强相关",
+            "rule_score": 100,
+            "intent_bonus": 18,
+            "vector_sim": 0.8199,
+            "jd_len": 1664
+          },
+          {
+            "rank": 2,
+            "job_id": "crawl-f6c6fe29913ae0eca2f7154c",
+            "title": "2027届-XMC-人工智能工程师(J11638)",
+            "company": "新芯股份",
+            "label": "强相关",
+            "rule_score": 97,
+            "intent_bonus": 20,
+            "vector_sim": 0.8227,
+            "jd_len": 782
+          },
+          {
+            "rank": 3,
+            "job_id": "crawl-f8456049b0a4e3f22dfa7467",
+            "title": "【Wonder A】AI应用开发工程师（AI Agent方向）",
+            "company": "万兴科技集团股份有限公司",
+            "label": "强相关",
+            "rule_score": 88,
+            "intent_bonus": 20,
+            "vector_sim": 0.8255,
+            "jd_len": 951
+          },
+          {
+            "rank": 4,
+            "job_id": "crawl-5a25275237b950f85a98bc67",
+            "title": "【2027校招】AI应用开发工程师",
+            "company": "联宝（合肥）电子科技有限公司",
+            "label": "强相关",
+            "rule_score": 95,
+            "intent_bonus": 20,
+            "vector_sim": 0.7986,
+            "jd_len": 911
+          },
+          {
+            "rank": 5,
+            "job_id": "crawl-577ca069d8d5356d3c050fa2",
+            "title": "2027届校招-Agent开发工程师(J23759)",
+            "company": "神州数码集团",
+            "label": "强相关",
+            "rule_score": 91,
+            "intent_bonus": 20,
+            "vector_sim": 0.8126,
+            "jd_len": 1453
+          }
+        ],
+        "syn_03_java_backend": [
+          {
+            "rank": 1,
+            "job_id": "catl-3ba1526f8433bbcc29c67208",
+            "title": "数据分析平台建设\n-后端开发",
+            "company": "宁德时代",
+            "label": "强相关",
+            "rule_score": 82,
+            "intent_bonus": 20,
+            "vector_sim": 0.7623,
+            "jd_len": 581
+          },
+          {
+            "rank": 2,
+            "job_id": "crawl-9bda4ba5ef8dc5311d8a6438",
+            "title": "SH项目组-车云通讯软件开发工程师（可实习）【2027届校招】(J20620)",
+            "company": "赛力斯集团",
+            "label": "强相关",
+            "rule_score": 71,
+            "intent_bonus": 0,
+            "vector_sim": 0.7674,
+            "jd_len": 1018
+          },
+          {
+            "rank": 3,
+            "job_id": "crawl-86fbbab24372e46c4d752973",
+            "title": "Java开发工程师(J14257)",
+            "company": "北京汽车集团有限公司",
+            "label": "强相关",
+            "rule_score": 47,
+            "intent_bonus": 0,
+            "vector_sim": 0.7684,
+            "jd_len": 409
+          },
+          {
+            "rank": 4,
+            "job_id": "catl-44208f689b7093d80974a3f6",
+            "title": "全栈开发工程师 / 解决方案架构师（零碳方向）",
+            "company": "宁德时代",
+            "label": "弱相关",
+            "rule_score": 71,
+            "intent_bonus": 0,
+            "vector_sim": 0.732,
+            "jd_len": 805
+          },
+          {
+            "rank": 5,
+            "job_id": "crawl-886c284d9a8c00cf7edf0a5d",
+            "title": "27秋-大数据平台研发工程师（北京）-5396(J12468)",
+            "company": "360集团",
+            "label": "强相关",
+            "rule_score": 45,
+            "intent_bonus": 0,
+            "vector_sim": 0.7791,
+            "jd_len": 883
+          }
+        ]
+      }
+    },
+    {
+      "weights": {
+        "rule": 1.5,
+        "bm25": 0.8,
+        "vec": 1.0
+      },
+      "weights_key": "(1.5,0.8,1.0)",
+      "l2_dist_from_equal": 0.5385,
+      "macro_precision_at_5": 0.8933,
+      "total_strong_top5": 67,
+      "go_cpp_strong_top5": 3,
+      "embedded_strong_top5": 3,
+      "other_13_regressions": [],
+      "meets_threshold": false,
+      "per_resume": {
+        "syn_01_ai_app": {
+          "direction": "AI应用开发",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_02_ai_algo": {
+          "direction": "算法/机器学习",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_03_java_backend": {
+          "direction": "Java后端开发",
+          "baseline_strong_top5": 4,
+          "strong_top5": 4,
+          "delta": 0,
+          "precision_at_5": 0.8
+        },
+        "syn_04_go_cpp_backend": {
+          "direction": "Go/C++服务端开发",
+          "baseline_strong_top5": 2,
+          "strong_top5": 3,
+          "delta": 1,
+          "precision_at_5": 0.6
+        },
+        "syn_05_frontend": {
+          "direction": "Web前端开发",
+          "baseline_strong_top5": 4,
+          "strong_top5": 4,
+          "delta": 0,
+          "precision_at_5": 0.8
+        },
+        "syn_06_data_analyst": {
+          "direction": "数据分析",
+          "baseline_strong_top5": 4,
+          "strong_top5": 4,
+          "delta": 0,
+          "precision_at_5": 0.8
+        },
+        "syn_07_product_manager": {
+          "direction": "产品经理",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_08_qa_test": {
+          "direction": "软件测试/测开",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_09_embedded": {
+          "direction": "嵌入式开发",
+          "baseline_strong_top5": 2,
+          "strong_top5": 3,
+          "delta": 1,
+          "precision_at_5": 0.6
+        },
+        "syn_10_ui_ux": {
+          "direction": "UI/UX交互设计",
+          "baseline_strong_top5": 4,
+          "strong_top5": 5,
+          "delta": 1,
+          "precision_at_5": 1.0
+        },
+        "syn_11_finance_audit": {
+          "direction": "财务/审计",
+          "baseline_strong_top5": 4,
+          "strong_top5": 4,
+          "delta": 0,
+          "precision_at_5": 0.8
+        },
+        "syn_12_marketing_ops": {
+          "direction": "市场/运营",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_13_mech_hardware": {
+          "direction": "机械/结构设计",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_14_chem_material": {
+          "direction": "化工/新能源材料",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_15_legal": {
+          "direction": "法务/合规",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        }
+      },
+      "go_cpp_top5": [
+        {
+          "rank": 1,
+          "job_id": "catl-3ba1526f8433bbcc29c67208",
+          "title": "数据分析平台建设\n-后端开发",
+          "company": "宁德时代",
+          "label": "强相关",
+          "rule_score": 66,
+          "intent_bonus": 20,
+          "vector_sim": 0.7661,
+          "jd_len": 581
+        },
+        {
+          "rank": 2,
+          "job_id": "zte-0453e187c8cebca122cc2763",
+          "title": "软件开发工程师",
+          "company": "中兴通讯股份有限公司",
+          "label": "弱相关",
+          "rule_score": 55,
+          "intent_bonus": 0,
+          "vector_sim": 0.7725,
+          "jd_len": 6353
+        },
+        {
+          "rank": 3,
+          "job_id": "tencent-2121174204811493376",
+          "title": "Agent安全后台研发工程师",
+          "company": "腾讯（CSIG）",
+          "label": "强相关",
+          "rule_score": 54,
+          "intent_bonus": 0,
+          "vector_sim": 0.76,
+          "jd_len": 544
+        },
+        {
+          "rank": 4,
+          "job_id": "tencent-2049487881189371904",
+          "title": "微信-后台开发工程师-AI语音/模型服务方向(北京/广州)",
+          "company": "腾讯（WXG）",
+          "label": "强相关",
+          "rule_score": 66,
+          "intent_bonus": 20,
+          "vector_sim": 0.7422,
+          "jd_len": 423
+        },
+        {
+          "rank": 5,
+          "job_id": "zte-2a7352574e5bc8e477171768",
+          "title": "软件开发工程师（实习生）",
+          "company": "中兴通讯股份有限公司",
+          "label": "弱相关",
+          "rule_score": 51,
+          "intent_bonus": 0,
+          "vector_sim": 0.7719,
+          "jd_len": 4376
+        }
+      ],
+      "embedded_top5": [
+        {
+          "rank": 1,
+          "job_id": "crawl-d819586b863d4ee71617672f",
+          "title": "【2027校招】驱动开发工程师",
+          "company": "联宝（合肥）电子科技有限公司",
+          "label": "强相关",
+          "rule_score": 72,
+          "intent_bonus": 20,
+          "vector_sim": 0.757,
+          "jd_len": 811
+        },
+        {
+          "rank": 2,
+          "job_id": "crawl-8c3fbce8bea2327dd489cbb4",
+          "title": "MCU开发工程师（2027届）(J10940)",
+          "company": "深圳市越疆科技股份有限公司",
+          "label": "强相关",
+          "rule_score": 84,
+          "intent_bonus": 20,
+          "vector_sim": 0.7479,
+          "jd_len": 451
+        },
+        {
+          "rank": 3,
+          "job_id": "zte-0453e187c8cebca122cc2763",
+          "title": "软件开发工程师",
+          "company": "中兴通讯股份有限公司",
+          "label": "弱相关",
+          "rule_score": 59,
+          "intent_bonus": 0,
+          "vector_sim": 0.7725,
+          "jd_len": 6353
+        },
+        {
+          "rank": 4,
+          "job_id": "crawl-a9cf17c7663e7cdda472ef9c",
+          "title": "嵌入式开发工程师【2027届秋招】(J72589)",
+          "company": "贝壳找房",
+          "label": "强相关",
+          "rule_score": 62,
+          "intent_bonus": 20,
+          "vector_sim": 0.7823,
+          "jd_len": 1168
+        },
+        {
+          "rank": 5,
+          "job_id": "zte-2a7352574e5bc8e477171768",
+          "title": "软件开发工程师（实习生）",
+          "company": "中兴通讯股份有限公司",
+          "label": "弱相关",
+          "rule_score": 47,
+          "intent_bonus": 0,
+          "vector_sim": 0.7661,
+          "jd_len": 4376
+        }
+      ],
+      "zte_long_ranks_top50": {
+        "syn_04_go_cpp_backend": [
+          {
+            "rank": 2,
+            "title": "软件开发工程师",
+            "jd_len": 6353
+          },
+          {
+            "rank": 5,
+            "title": "软件开发工程师（实习生）",
+            "jd_len": 4376
+          }
+        ],
+        "syn_09_embedded": [
+          {
+            "rank": 3,
+            "title": "软件开发工程师",
+            "jd_len": 6353
+          },
+          {
+            "rank": 5,
+            "title": "软件开发工程师（实习生）",
+            "jd_len": 4376
+          },
+          {
+            "rank": 6,
+            "title": "算法工程师（实习生）",
+            "jd_len": 8071
+          },
+          {
+            "rank": 44,
+            "title": "AI算法工程师（实习生）",
+            "jd_len": 6084
+          }
+        ]
+      },
+      "spot_check_top5": {
+        "syn_01_ai_app": [
+          {
+            "rank": 1,
+            "job_id": "crawl-e43bcc466c387cf936bdfcde",
+            "title": "27秋-AI应用开发工程师（AIOps）（北京）-5389(J12461)",
+            "company": "360集团",
+            "label": "强相关",
+            "rule_score": 100,
+            "intent_bonus": 18,
+            "vector_sim": 0.8199,
+            "jd_len": 1664
+          },
+          {
+            "rank": 2,
+            "job_id": "crawl-f6c6fe29913ae0eca2f7154c",
+            "title": "2027届-XMC-人工智能工程师(J11638)",
+            "company": "新芯股份",
+            "label": "强相关",
+            "rule_score": 97,
+            "intent_bonus": 20,
+            "vector_sim": 0.8227,
+            "jd_len": 782
+          },
+          {
+            "rank": 3,
+            "job_id": "crawl-5a25275237b950f85a98bc67",
+            "title": "【2027校招】AI应用开发工程师",
+            "company": "联宝（合肥）电子科技有限公司",
+            "label": "强相关",
+            "rule_score": 95,
+            "intent_bonus": 20,
+            "vector_sim": 0.7986,
+            "jd_len": 911
+          },
+          {
+            "rank": 4,
+            "job_id": "crawl-f8456049b0a4e3f22dfa7467",
+            "title": "【Wonder A】AI应用开发工程师（AI Agent方向）",
+            "company": "万兴科技集团股份有限公司",
+            "label": "强相关",
+            "rule_score": 88,
+            "intent_bonus": 20,
+            "vector_sim": 0.8255,
+            "jd_len": 951
+          },
+          {
+            "rank": 5,
+            "job_id": "crawl-577ca069d8d5356d3c050fa2",
+            "title": "2027届校招-Agent开发工程师(J23759)",
+            "company": "神州数码集团",
+            "label": "强相关",
+            "rule_score": 91,
+            "intent_bonus": 20,
+            "vector_sim": 0.8126,
+            "jd_len": 1453
+          }
+        ],
+        "syn_03_java_backend": [
+          {
+            "rank": 1,
+            "job_id": "catl-3ba1526f8433bbcc29c67208",
+            "title": "数据分析平台建设\n-后端开发",
+            "company": "宁德时代",
+            "label": "强相关",
+            "rule_score": 82,
+            "intent_bonus": 20,
+            "vector_sim": 0.7623,
+            "jd_len": 581
+          },
+          {
+            "rank": 2,
+            "job_id": "crawl-9bda4ba5ef8dc5311d8a6438",
+            "title": "SH项目组-车云通讯软件开发工程师（可实习）【2027届校招】(J20620)",
+            "company": "赛力斯集团",
+            "label": "强相关",
+            "rule_score": 71,
+            "intent_bonus": 0,
+            "vector_sim": 0.7674,
+            "jd_len": 1018
+          },
+          {
+            "rank": 3,
+            "job_id": "catl-44208f689b7093d80974a3f6",
+            "title": "全栈开发工程师 / 解决方案架构师（零碳方向）",
+            "company": "宁德时代",
+            "label": "弱相关",
+            "rule_score": 71,
+            "intent_bonus": 0,
+            "vector_sim": 0.732,
+            "jd_len": 805
+          },
+          {
+            "rank": 4,
+            "job_id": "crawl-86fbbab24372e46c4d752973",
+            "title": "Java开发工程师(J14257)",
+            "company": "北京汽车集团有限公司",
+            "label": "强相关",
+            "rule_score": 47,
+            "intent_bonus": 0,
+            "vector_sim": 0.7684,
+            "jd_len": 409
+          },
+          {
+            "rank": 5,
+            "job_id": "crawl-886c284d9a8c00cf7edf0a5d",
+            "title": "27秋-大数据平台研发工程师（北京）-5396(J12468)",
+            "company": "360集团",
+            "label": "强相关",
+            "rule_score": 45,
+            "intent_bonus": 0,
+            "vector_sim": 0.7791,
+            "jd_len": 883
+          }
+        ]
+      }
+    },
+    {
+      "weights": {
+        "rule": 1.3,
+        "bm25": 0.6,
+        "vec": 1.0
+      },
+      "weights_key": "(1.3,0.6,1.0)",
+      "l2_dist_from_equal": 0.5,
+      "macro_precision_at_5": 0.8933,
+      "total_strong_top5": 67,
+      "go_cpp_strong_top5": 3,
+      "embedded_strong_top5": 3,
+      "other_13_regressions": [],
+      "meets_threshold": false,
+      "per_resume": {
+        "syn_01_ai_app": {
+          "direction": "AI应用开发",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_02_ai_algo": {
+          "direction": "算法/机器学习",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_03_java_backend": {
+          "direction": "Java后端开发",
+          "baseline_strong_top5": 4,
+          "strong_top5": 4,
+          "delta": 0,
+          "precision_at_5": 0.8
+        },
+        "syn_04_go_cpp_backend": {
+          "direction": "Go/C++服务端开发",
+          "baseline_strong_top5": 2,
+          "strong_top5": 3,
+          "delta": 1,
+          "precision_at_5": 0.6
+        },
+        "syn_05_frontend": {
+          "direction": "Web前端开发",
+          "baseline_strong_top5": 4,
+          "strong_top5": 4,
+          "delta": 0,
+          "precision_at_5": 0.8
+        },
+        "syn_06_data_analyst": {
+          "direction": "数据分析",
+          "baseline_strong_top5": 4,
+          "strong_top5": 4,
+          "delta": 0,
+          "precision_at_5": 0.8
+        },
+        "syn_07_product_manager": {
+          "direction": "产品经理",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_08_qa_test": {
+          "direction": "软件测试/测开",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_09_embedded": {
+          "direction": "嵌入式开发",
+          "baseline_strong_top5": 2,
+          "strong_top5": 3,
+          "delta": 1,
+          "precision_at_5": 0.6
+        },
+        "syn_10_ui_ux": {
+          "direction": "UI/UX交互设计",
+          "baseline_strong_top5": 4,
+          "strong_top5": 5,
+          "delta": 1,
+          "precision_at_5": 1.0
+        },
+        "syn_11_finance_audit": {
+          "direction": "财务/审计",
+          "baseline_strong_top5": 4,
+          "strong_top5": 4,
+          "delta": 0,
+          "precision_at_5": 0.8
+        },
+        "syn_12_marketing_ops": {
+          "direction": "市场/运营",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_13_mech_hardware": {
+          "direction": "机械/结构设计",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_14_chem_material": {
+          "direction": "化工/新能源材料",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_15_legal": {
+          "direction": "法务/合规",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        }
+      },
+      "go_cpp_top5": [
+        {
+          "rank": 1,
+          "job_id": "catl-3ba1526f8433bbcc29c67208",
+          "title": "数据分析平台建设\n-后端开发",
+          "company": "宁德时代",
+          "label": "强相关",
+          "rule_score": 66,
+          "intent_bonus": 20,
+          "vector_sim": 0.7661,
+          "jd_len": 581
+        },
+        {
+          "rank": 2,
+          "job_id": "zte-0453e187c8cebca122cc2763",
+          "title": "软件开发工程师",
+          "company": "中兴通讯股份有限公司",
+          "label": "弱相关",
+          "rule_score": 55,
+          "intent_bonus": 0,
+          "vector_sim": 0.7725,
+          "jd_len": 6353
+        },
+        {
+          "rank": 3,
+          "job_id": "tencent-2121174204811493376",
+          "title": "Agent安全后台研发工程师",
+          "company": "腾讯（CSIG）",
+          "label": "强相关",
+          "rule_score": 54,
+          "intent_bonus": 0,
+          "vector_sim": 0.76,
+          "jd_len": 544
+        },
+        {
+          "rank": 4,
+          "job_id": "zte-2a7352574e5bc8e477171768",
+          "title": "软件开发工程师（实习生）",
+          "company": "中兴通讯股份有限公司",
+          "label": "弱相关",
+          "rule_score": 51,
+          "intent_bonus": 0,
+          "vector_sim": 0.7719,
+          "jd_len": 4376
+        },
+        {
+          "rank": 5,
+          "job_id": "crawl-71fef77b4dd5d6f81a75b638",
+          "title": "2027校招-数据库产品后台开发",
+          "company": "UCloud",
+          "label": "强相关",
+          "rule_score": 70,
+          "intent_bonus": 20,
+          "vector_sim": 0.7588,
+          "jd_len": 274
+        }
+      ],
+      "embedded_top5": [
+        {
+          "rank": 1,
+          "job_id": "crawl-d819586b863d4ee71617672f",
+          "title": "【2027校招】驱动开发工程师",
+          "company": "联宝（合肥）电子科技有限公司",
+          "label": "强相关",
+          "rule_score": 72,
+          "intent_bonus": 20,
+          "vector_sim": 0.757,
+          "jd_len": 811
+        },
+        {
+          "rank": 2,
+          "job_id": "crawl-8c3fbce8bea2327dd489cbb4",
+          "title": "MCU开发工程师（2027届）(J10940)",
+          "company": "深圳市越疆科技股份有限公司",
+          "label": "强相关",
+          "rule_score": 84,
+          "intent_bonus": 20,
+          "vector_sim": 0.7479,
+          "jd_len": 451
+        },
+        {
+          "rank": 3,
+          "job_id": "zte-0453e187c8cebca122cc2763",
+          "title": "软件开发工程师",
+          "company": "中兴通讯股份有限公司",
+          "label": "弱相关",
+          "rule_score": 59,
+          "intent_bonus": 0,
+          "vector_sim": 0.7725,
+          "jd_len": 6353
+        },
+        {
+          "rank": 4,
+          "job_id": "crawl-a9cf17c7663e7cdda472ef9c",
+          "title": "嵌入式开发工程师【2027届秋招】(J72589)",
+          "company": "贝壳找房",
+          "label": "强相关",
+          "rule_score": 62,
+          "intent_bonus": 20,
+          "vector_sim": 0.7823,
+          "jd_len": 1168
+        },
+        {
+          "rank": 5,
+          "job_id": "zte-2a7352574e5bc8e477171768",
+          "title": "软件开发工程师（实习生）",
+          "company": "中兴通讯股份有限公司",
+          "label": "弱相关",
+          "rule_score": 47,
+          "intent_bonus": 0,
+          "vector_sim": 0.7661,
+          "jd_len": 4376
+        }
+      ],
+      "zte_long_ranks_top50": {
+        "syn_04_go_cpp_backend": [
+          {
+            "rank": 2,
+            "title": "软件开发工程师",
+            "jd_len": 6353
+          },
+          {
+            "rank": 4,
+            "title": "软件开发工程师（实习生）",
+            "jd_len": 4376
+          },
+          {
+            "rank": 44,
+            "title": "算法工程师（实习生）",
+            "jd_len": 8071
+          }
+        ],
+        "syn_09_embedded": [
+          {
+            "rank": 3,
+            "title": "软件开发工程师",
+            "jd_len": 6353
+          },
+          {
+            "rank": 5,
+            "title": "软件开发工程师（实习生）",
+            "jd_len": 4376
+          },
+          {
+            "rank": 6,
+            "title": "算法工程师（实习生）",
+            "jd_len": 8071
+          },
+          {
+            "rank": 40,
+            "title": "AI算法工程师（实习生）",
+            "jd_len": 6084
+          },
+          {
+            "rank": 48,
+            "title": "AI算法工程师",
+            "jd_len": 5273
+          }
+        ]
+      },
+      "spot_check_top5": {
+        "syn_01_ai_app": [
+          {
+            "rank": 1,
+            "job_id": "crawl-e43bcc466c387cf936bdfcde",
+            "title": "27秋-AI应用开发工程师（AIOps）（北京）-5389(J12461)",
+            "company": "360集团",
+            "label": "强相关",
+            "rule_score": 100,
+            "intent_bonus": 18,
+            "vector_sim": 0.8199,
+            "jd_len": 1664
+          },
+          {
+            "rank": 2,
+            "job_id": "crawl-f6c6fe29913ae0eca2f7154c",
+            "title": "2027届-XMC-人工智能工程师(J11638)",
+            "company": "新芯股份",
+            "label": "强相关",
+            "rule_score": 97,
+            "intent_bonus": 20,
+            "vector_sim": 0.8227,
+            "jd_len": 782
+          },
+          {
+            "rank": 3,
+            "job_id": "crawl-f8456049b0a4e3f22dfa7467",
+            "title": "【Wonder A】AI应用开发工程师（AI Agent方向）",
+            "company": "万兴科技集团股份有限公司",
+            "label": "强相关",
+            "rule_score": 88,
+            "intent_bonus": 20,
+            "vector_sim": 0.8255,
+            "jd_len": 951
+          },
+          {
+            "rank": 4,
+            "job_id": "crawl-5a25275237b950f85a98bc67",
+            "title": "【2027校招】AI应用开发工程师",
+            "company": "联宝（合肥）电子科技有限公司",
+            "label": "强相关",
+            "rule_score": 95,
+            "intent_bonus": 20,
+            "vector_sim": 0.7986,
+            "jd_len": 911
+          },
+          {
+            "rank": 5,
+            "job_id": "crawl-577ca069d8d5356d3c050fa2",
+            "title": "2027届校招-Agent开发工程师(J23759)",
+            "company": "神州数码集团",
+            "label": "强相关",
+            "rule_score": 91,
+            "intent_bonus": 20,
+            "vector_sim": 0.8126,
+            "jd_len": 1453
+          }
+        ],
+        "syn_03_java_backend": [
+          {
+            "rank": 1,
+            "job_id": "catl-3ba1526f8433bbcc29c67208",
+            "title": "数据分析平台建设\n-后端开发",
+            "company": "宁德时代",
+            "label": "强相关",
+            "rule_score": 82,
+            "intent_bonus": 20,
+            "vector_sim": 0.7623,
+            "jd_len": 581
+          },
+          {
+            "rank": 2,
+            "job_id": "crawl-9bda4ba5ef8dc5311d8a6438",
+            "title": "SH项目组-车云通讯软件开发工程师（可实习）【2027届校招】(J20620)",
+            "company": "赛力斯集团",
+            "label": "强相关",
+            "rule_score": 71,
+            "intent_bonus": 0,
+            "vector_sim": 0.7674,
+            "jd_len": 1018
+          },
+          {
+            "rank": 3,
+            "job_id": "crawl-86fbbab24372e46c4d752973",
+            "title": "Java开发工程师(J14257)",
+            "company": "北京汽车集团有限公司",
+            "label": "强相关",
+            "rule_score": 47,
+            "intent_bonus": 0,
+            "vector_sim": 0.7684,
+            "jd_len": 409
+          },
+          {
+            "rank": 4,
+            "job_id": "crawl-886c284d9a8c00cf7edf0a5d",
+            "title": "27秋-大数据平台研发工程师（北京）-5396(J12468)",
+            "company": "360集团",
+            "label": "强相关",
+            "rule_score": 45,
+            "intent_bonus": 0,
+            "vector_sim": 0.7791,
+            "jd_len": 883
+          },
+          {
+            "rank": 5,
+            "job_id": "catl-44208f689b7093d80974a3f6",
+            "title": "全栈开发工程师 / 解决方案架构师（零碳方向）",
+            "company": "宁德时代",
+            "label": "弱相关",
+            "rule_score": 71,
+            "intent_bonus": 0,
+            "vector_sim": 0.732,
+            "jd_len": 805
+          }
+        ]
+      }
+    },
+    {
+      "weights": {
+        "rule": 1.5,
+        "bm25": 1.0,
+        "vec": 1.0
+      },
+      "weights_key": "(1.5,1.0,1.0)",
+      "l2_dist_from_equal": 0.5,
+      "macro_precision_at_5": 0.8933,
+      "total_strong_top5": 67,
+      "go_cpp_strong_top5": 3,
+      "embedded_strong_top5": 3,
+      "other_13_regressions": [],
+      "meets_threshold": false,
+      "per_resume": {
+        "syn_01_ai_app": {
+          "direction": "AI应用开发",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_02_ai_algo": {
+          "direction": "算法/机器学习",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_03_java_backend": {
+          "direction": "Java后端开发",
+          "baseline_strong_top5": 4,
+          "strong_top5": 4,
+          "delta": 0,
+          "precision_at_5": 0.8
+        },
+        "syn_04_go_cpp_backend": {
+          "direction": "Go/C++服务端开发",
+          "baseline_strong_top5": 2,
+          "strong_top5": 3,
+          "delta": 1,
+          "precision_at_5": 0.6
+        },
+        "syn_05_frontend": {
+          "direction": "Web前端开发",
+          "baseline_strong_top5": 4,
+          "strong_top5": 4,
+          "delta": 0,
+          "precision_at_5": 0.8
+        },
+        "syn_06_data_analyst": {
+          "direction": "数据分析",
+          "baseline_strong_top5": 4,
+          "strong_top5": 4,
+          "delta": 0,
+          "precision_at_5": 0.8
+        },
+        "syn_07_product_manager": {
+          "direction": "产品经理",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_08_qa_test": {
+          "direction": "软件测试/测开",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_09_embedded": {
+          "direction": "嵌入式开发",
+          "baseline_strong_top5": 2,
+          "strong_top5": 3,
+          "delta": 1,
+          "precision_at_5": 0.6
+        },
+        "syn_10_ui_ux": {
+          "direction": "UI/UX交互设计",
+          "baseline_strong_top5": 4,
+          "strong_top5": 5,
+          "delta": 1,
+          "precision_at_5": 1.0
+        },
+        "syn_11_finance_audit": {
+          "direction": "财务/审计",
+          "baseline_strong_top5": 4,
+          "strong_top5": 4,
+          "delta": 0,
+          "precision_at_5": 0.8
+        },
+        "syn_12_marketing_ops": {
+          "direction": "市场/运营",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_13_mech_hardware": {
+          "direction": "机械/结构设计",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_14_chem_material": {
+          "direction": "化工/新能源材料",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        },
+        "syn_15_legal": {
+          "direction": "法务/合规",
+          "baseline_strong_top5": 5,
+          "strong_top5": 5,
+          "delta": 0,
+          "precision_at_5": 1.0
+        }
+      },
+      "go_cpp_top5": [
+        {
+          "rank": 1,
+          "job_id": "catl-3ba1526f8433bbcc29c67208",
+          "title": "数据分析平台建设\n-后端开发",
+          "company": "宁德时代",
+          "label": "强相关",
+          "rule_score": 66,
+          "intent_bonus": 20,
+          "vector_sim": 0.7661,
+          "jd_len": 581
+        },
+        {
+          "rank": 2,
+          "job_id": "zte-0453e187c8cebca122cc2763",
+          "title": "软件开发工程师",
+          "company": "中兴通讯股份有限公司",
+          "label": "弱相关",
+          "rule_score": 55,
+          "intent_bonus": 0,
+          "vector_sim": 0.7725,
+          "jd_len": 6353
+        },
+        {
+          "rank": 3,
+          "job_id": "tencent-2121174204811493376",
+          "title": "Agent安全后台研发工程师",
+          "company": "腾讯（CSIG）",
+          "label": "强相关",
+          "rule_score": 54,
+          "intent_bonus": 0,
+          "vector_sim": 0.76,
+          "jd_len": 544
+        },
+        {
+          "rank": 4,
+          "job_id": "tencent-2049487881189371904",
+          "title": "微信-后台开发工程师-AI语音/模型服务方向(北京/广州)",
+          "company": "腾讯（WXG）",
+          "label": "强相关",
+          "rule_score": 66,
+          "intent_bonus": 20,
+          "vector_sim": 0.7422,
+          "jd_len": 423
+        },
+        {
+          "rank": 5,
+          "job_id": "zte-2a7352574e5bc8e477171768",
+          "title": "软件开发工程师（实习生）",
+          "company": "中兴通讯股份有限公司",
+          "label": "弱相关",
+          "rule_score": 51,
+          "intent_bonus": 0,
+          "vector_sim": 0.7719,
+          "jd_len": 4376
+        }
+      ],
+      "embedded_top5": [
+        {
+          "rank": 1,
+          "job_id": "crawl-d819586b863d4ee71617672f",
+          "title": "【2027校招】驱动开发工程师",
+          "company": "联宝（合肥）电子科技有限公司",
+          "label": "强相关",
+          "rule_score": 72,
+          "intent_bonus": 20,
+          "vector_sim": 0.757,
+          "jd_len": 811
+        },
+        {
+          "rank": 2,
+          "job_id": "crawl-8c3fbce8bea2327dd489cbb4",
+          "title": "MCU开发工程师（2027届）(J10940)",
+          "company": "深圳市越疆科技股份有限公司",
+          "label": "强相关",
+          "rule_score": 84,
+          "intent_bonus": 20,
+          "vector_sim": 0.7479,
+          "jd_len": 451
+        },
+        {
+          "rank": 3,
+          "job_id": "zte-0453e187c8cebca122cc2763",
+          "title": "软件开发工程师",
+          "company": "中兴通讯股份有限公司",
+          "label": "弱相关",
+          "rule_score": 59,
+          "intent_bonus": 0,
+          "vector_sim": 0.7725,
+          "jd_len": 6353
+        },
+        {
+          "rank": 4,
+          "job_id": "zte-2a7352574e5bc8e477171768",
+          "title": "软件开发工程师（实习生）",
+          "company": "中兴通讯股份有限公司",
+          "label": "弱相关",
+          "rule_score": 47,
+          "intent_bonus": 0,
+          "vector_sim": 0.7661,
+          "jd_len": 4376
+        },
+        {
+          "rank": 5,
+          "job_id": "crawl-a9cf17c7663e7cdda472ef9c",
+          "title": "嵌入式开发工程师【2027届秋招】(J72589)",
+          "company": "贝壳找房",
+          "label": "强相关",
+          "rule_score": 62,
+          "intent_bonus": 20,
+          "vector_sim": 0.7823,
+          "jd_len": 1168
+        }
+      ],
+      "zte_long_ranks_top50": {
+        "syn_04_go_cpp_backend": [
+          {
+            "rank": 2,
+            "title": "软件开发工程师",
+            "jd_len": 6353
+          },
+          {
+            "rank": 5,
+            "title": "软件开发工程师（实习生）",
+            "jd_len": 4376
+          }
+        ],
+        "syn_09_embedded": [
+          {
+            "rank": 3,
+            "title": "软件开发工程师",
+            "jd_len": 6353
+          },
+          {
+            "rank": 4,
+            "title": "软件开发工程师（实习生）",
+            "jd_len": 4376
+          },
+          {
+            "rank": 6,
+            "title": "算法工程师（实习生）",
+            "jd_len": 8071
+          },
+          {
+            "rank": 46,
+            "title": "AI算法工程师（实习生）",
+            "jd_len": 6084
+          }
+        ]
+      },
+      "spot_check_top5": {
+        "syn_01_ai_app": [
+          {
+            "rank": 1,
+            "job_id": "crawl-e43bcc466c387cf936bdfcde",
+            "title": "27秋-AI应用开发工程师（AIOps）（北京）-5389(J12461)",
+            "company": "360集团",
+            "label": "强相关",
+            "rule_score": 100,
+            "intent_bonus": 18,
+            "vector_sim": 0.8199,
+            "jd_len": 1664
+          },
+          {
+            "rank": 2,
+            "job_id": "crawl-f6c6fe29913ae0eca2f7154c",
+            "title": "2027届-XMC-人工智能工程师(J11638)",
+            "company": "新芯股份",
+            "label": "强相关",
+            "rule_score": 97,
+            "intent_bonus": 20,
+            "vector_sim": 0.8227,
+            "jd_len": 782
+          },
+          {
+            "rank": 3,
+            "job_id": "crawl-5a25275237b950f85a98bc67",
+            "title": "【2027校招】AI应用开发工程师",
+            "company": "联宝（合肥）电子科技有限公司",
+            "label": "强相关",
+            "rule_score": 95,
+            "intent_bonus": 20,
+            "vector_sim": 0.7986,
+            "jd_len": 911
+          },
+          {
+            "rank": 4,
+            "job_id": "crawl-f8456049b0a4e3f22dfa7467",
+            "title": "【Wonder A】AI应用开发工程师（AI Agent方向）",
+            "company": "万兴科技集团股份有限公司",
+            "label": "强相关",
+            "rule_score": 88,
+            "intent_bonus": 20,
+            "vector_sim": 0.8255,
+            "jd_len": 951
+          },
+          {
+            "rank": 5,
+            "job_id": "crawl-577ca069d8d5356d3c050fa2",
+            "title": "2027届校招-Agent开发工程师(J23759)",
+            "company": "神州数码集团",
+            "label": "强相关",
+            "rule_score": 91,
+            "intent_bonus": 20,
+            "vector_sim": 0.8126,
+            "jd_len": 1453
+          }
+        ],
+        "syn_03_java_backend": [
+          {
+            "rank": 1,
+            "job_id": "catl-3ba1526f8433bbcc29c67208",
+            "title": "数据分析平台建设\n-后端开发",
+            "company": "宁德时代",
+            "label": "强相关",
+            "rule_score": 82,
+            "intent_bonus": 20,
+            "vector_sim": 0.7623,
+            "jd_len": 581
+          },
+          {
+            "rank": 2,
+            "job_id": "crawl-9bda4ba5ef8dc5311d8a6438",
+            "title": "SH项目组-车云通讯软件开发工程师（可实习）【2027届校招】(J20620)",
+            "company": "赛力斯集团",
+            "label": "强相关",
+            "rule_score": 71,
+            "intent_bonus": 0,
+            "vector_sim": 0.7674,
+            "jd_len": 1018
+          },
+          {
+            "rank": 3,
+            "job_id": "catl-44208f689b7093d80974a3f6",
+            "title": "全栈开发工程师 / 解决方案架构师（零碳方向）",
+            "company": "宁德时代",
+            "label": "弱相关",
+            "rule_score": 71,
+            "intent_bonus": 0,
+            "vector_sim": 0.732,
+            "jd_len": 805
+          },
+          {
+            "rank": 4,
+            "job_id": "crawl-86fbbab24372e46c4d752973",
+            "title": "Java开发工程师(J14257)",
+            "company": "北京汽车集团有限公司",
+            "label": "强相关",
+            "rule_score": 47,
+            "intent_bonus": 0,
+            "vector_sim": 0.7684,
+            "jd_len": 409
+          },
+          {
+            "rank": 5,
+            "job_id": "crawl-886c284d9a8c00cf7edf0a5d",
+            "title": "27秋-大数据平台研发工程师（北京）-5396(J12468)",
+            "company": "360集团",
+            "label": "强相关",
+            "rule_score": 45,
+            "intent_bonus": 0,
+            "vector_sim": 0.7791,
+            "jd_len": 883
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -133,3 +133,20 @@ body:has(.is-immersive) { --bottom-nav: 0px; --nav-height: 0px; }
 }
 .art-papers { transition: transform 320ms var(--ease); }
 .hero-uploader:has(.resume-pick:hover, .upload-drop) .art-papers { transform: translateY(-7px); }
+
+.activity-panel { margin-block: 24px; overflow-wrap: anywhere; }
+.activity-panel .picker-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.activity-panel h1 { font-size: 1.5rem; font-weight: 650; }
+.activity-panel .picker-panel, .activity-panel .dashboard-panel {
+  margin-top: 16px;
+  padding: clamp(12px, 3vw, 28px);
+  background: var(--surface);
+  border-radius: 18px;
+}
+.activity-panel .picker-last { color: var(--accent); padding-block: 8px; }
+.activity-panel :is(.picker-hint, .picker-empty, .picker-error) { margin-block: 12px; }
+.activity-panel :is(select, input, textarea) { max-width: 100%; }
+.activity-panel :is(.bg-white, .bg-white\/70, select, input, textarea) { background: var(--subtle); color: var(--ink); }
+.activity-panel :is(.text-ink-900, .text-ink-700) { color: var(--ink); }
+.activity-panel .text-ink-500 { color: var(--muted); }
+.activity-panel .text-brand-600 { color: var(--accent); }

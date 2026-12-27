@@ -173,19 +173,52 @@ class JobMatchingTests(unittest.TestCase):
             Job.model_validate(job)
 
     def test_recommendations_rank_catalogue_and_honor_intent(self):
-        for index in range(10):
+        for index in range(22):
             job = fixture_job(f"extra-{index}")
             app.state.job_repository.jobs[job["job_id"]] = Job.model_validate(job)
         response = self.client.post("/api/job-recommendations", json={"resume_id": "r"})
         self.assertEqual(response.status_code, 202, response.text)
         items = self.wait(response.json()["task_id"])["items"]
-        self.assertEqual(len(items), 8)
+        self.assertEqual(len(items), 20)
         self.assertNotIn("closed", [item["job_id"] for item in items])
         response = self.client.post("/api/job-recommendations", json={"resume_id": "r", "category": "外语传播", "city": "北京"})
         self.assertEqual([item["job_id"] for item in self.wait(response.json()["task_id"])["items"]], ["c"])
         response = self.client.post("/api/job-recommendations", json={"resume_id": "r", "city": "不存在的城市"})
         self.assertEqual(response.status_code, 404)
         self.assertEqual(response.json()["error"]["code"], "NO_RECOMMENDABLE_JOBS")
+
+    def test_two_stage_recommendation_diagnoses_top5_and_ondemand_uses_cache(self):
+        for index in range(8):
+            job = fixture_job(f"stage-{index}", f"本科及以上学历，熟悉Python和MySQL，岗位编号{index}，参与FastAPI与Docker开发。")
+            app.state.job_repository.jobs[job["job_id"]] = Job.model_validate(job)
+
+        async def fake(resume, jd):
+            report = MOCK_RESPONSES["medium"].model_copy(deep=True)
+            report.meta.mode = "llm"
+            return report
+
+        with patch.dict(os.environ, {"MATCH_LLM_TOP_K": "8"}), patch("app.matching.run_diagnose", side_effect=fake) as model:
+            resp = self.client.post("/api/job-recommendations", json={"resume_id": "r"})
+            self.assertEqual(resp.status_code, 202, resp.text)
+            task_id = resp.json()["task_id"]
+            result = self.wait(task_id)
+            self.assertEqual(result["analysis_total"], 5)
+            self.assertEqual(result["analysis_completed"], 5)
+            quick_items = [i for i in result["items"] if i["degraded_reason"] == "not_selected"]
+            self.assertEqual(len(quick_items), len(result["items"]) - 5)
+            target_id = quick_items[0]["job_id"]
+            calls_before = model.await_count
+            # First on-demand trigger with use_cache=true computes & caches
+            on_demand_1 = self.client.post(f"/api/job-matches/{task_id}/items/{target_id}/retry?use_cache=true")
+            self.assertEqual(on_demand_1.status_code, 202, on_demand_1.text)
+            res1 = self.wait(on_demand_1.json()["task_id"])
+            self.assertEqual(res1["items"][0]["analysis_status"], "succeeded")
+            self.assertEqual(model.await_count, calls_before + 1)
+            # Second on-demand trigger with use_cache=true reuses llm_cache without calling model again
+            on_demand_2 = self.client.post(f"/api/job-matches/{task_id}/items/{target_id}/retry?use_cache=true")
+            self.assertEqual(on_demand_2.status_code, 202, on_demand_2.text)
+            self.wait(on_demand_2.json()["task_id"])
+            self.assertEqual(model.await_count, calls_before + 1)
 
     def test_embedding_changes_ranking_and_reports_failure_for_retry(self):
         from app.job_embedding import EmbeddingError
@@ -630,7 +663,7 @@ class JobMatchingTests(unittest.TestCase):
         # Coverage remains explicit: quantity, category, education and concrete
         # major distribution are all checked by the catalogue report.
         self.assertEqual(len(catalogue.jobs), len(set(catalogue.jobs)))
-        report = check_catalogue(root / "catalogue" / "jobs.v1.json", date(2026, 11, 3))
+        report = check_catalogue(root / "catalogue" / "jobs.v1.json", date(2026, 12, 9))
         self.assertTrue(report["testing_target_met"])
         self.assertGreaterEqual(report["testing_pool"], 40)
         self.assertGreaterEqual(report["open"], 40)

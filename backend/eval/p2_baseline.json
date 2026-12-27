@@ -1,0 +1,540 @@
+{
+  "label": "baseline",
+  "concurrency": 3,
+  "repo_load_ms": 1416,
+  "avg_total_ms": 100885.3,
+  "avg_parse_ms": 31.7,
+  "avg_recall_ms": 4152.0,
+  "avg_first_item_done_ms": 46785.0,
+  "total_llm_calls": 24,
+  "total_llm_succeeded": 11,
+  "total_llm_failed": 13,
+  "failure_rate": 0.5417,
+  "runs": [
+    {
+      "resume_id": "bench_ai_app",
+      "direction": "AI应用开发",
+      "concurrency": 3,
+      "task_status": "succeeded",
+      "task_error": null,
+      "embedding_status": "succeeded",
+      "parse_ms": 39,
+      "recall_ms": 4841,
+      "stage1_ready_ms": 13349,
+      "first_item_done_ms": 47666,
+      "total_after_parse_ms": 100828,
+      "total_ms": 100867,
+      "analysis_total": 8,
+      "analysis_completed": 8,
+      "llm_succeeded": 2,
+      "llm_failed": 6,
+      "cache_hits": 0,
+      "cache_misses": 15,
+      "cache_hit_rate": 0.0,
+      "top1": {
+        "job_id": "crawl-f6c6fe29913ae0eca2f7154c",
+        "title": "2027届-XMC-人工智能工程师(J11638)",
+        "score": 82
+      },
+      "top5": [
+        {
+          "job_id": "crawl-f6c6fe29913ae0eca2f7154c",
+          "title": "2027届-XMC-人工智能工程师(J11638)",
+          "score": 82
+        },
+        {
+          "job_id": "crawl-f8456049b0a4e3f22dfa7467",
+          "title": "【Wonder A】AI应用开发工程师（AI Agent方向）",
+          "score": 72
+        },
+        {
+          "job_id": "crawl-577ca069d8d5356d3c050fa2",
+          "title": "2027届校招-Agent开发工程师(J23759)",
+          "score": 71
+        },
+        {
+          "job_id": "crawl-d9f74923ed8996afcd9bc4a1",
+          "title": "2027届校招-集团英才-Agent开发工程师(J23520)",
+          "score": 68
+        },
+        {
+          "job_id": "crawl-e43bcc466c387cf936bdfcde",
+          "title": "27秋-AI应用开发工程师（AIOps）（北京）-5389(J12461)",
+          "score": 68
+        }
+      ],
+      "items": [
+        {
+          "rank": 1,
+          "job_id": "crawl-f6c6fe29913ae0eca2f7154c",
+          "title": "2027届-XMC-人工智能工程师(J11638)",
+          "score": 82,
+          "stage1_score": 79,
+          "rule_score": 77,
+          "embedding_similarity": 0.8261,
+          "analysis_status": "succeeded",
+          "degraded_reason": null,
+          "analysis_error": null,
+          "analysis_elapsed_ms": 48765,
+          "llm_pure_elapsed_ms": 45979,
+          "llm_overall_score": 84
+        },
+        {
+          "rank": 2,
+          "job_id": "crawl-f8456049b0a4e3f22dfa7467",
+          "title": "【Wonder A】AI应用开发工程师（AI Agent方向）",
+          "score": 72,
+          "stage1_score": 72,
+          "rule_score": 68,
+          "embedding_similarity": 0.8299,
+          "analysis_status": "degraded",
+          "degraded_reason": "item_timeout",
+          "analysis_error": "timeout",
+          "analysis_elapsed_ms": 57375,
+          "llm_pure_elapsed_ms": null,
+          "llm_overall_score": null
+        },
+        {
+          "rank": 3,
+          "job_id": "crawl-577ca069d8d5356d3c050fa2",
+          "title": "2027届校招-Agent开发工程师(J23759)",
+          "score": 71,
+          "stage1_score": 71,
+          "rule_score": 71,
+          "embedding_similarity": 0.8197,
+          "analysis_status": "degraded",
+          "degraded_reason": "item_timeout",
+          "analysis_error": "timeout",
+          "analysis_elapsed_ms": 91367,
+          "llm_pure_elapsed_ms": null,
+          "llm_overall_score": null
+        },
+        {
+          "rank": 4,
+          "job_id": "crawl-d9f74923ed8996afcd9bc4a1",
+          "title": "2027届校招-集团英才-Agent开发工程师(J23520)",
+          "score": 68,
+          "stage1_score": 68,
+          "rule_score": 71,
+          "embedding_similarity": 0.8144,
+          "analysis_status": "degraded",
+          "degraded_reason": "item_timeout",
+          "analysis_error": "timeout",
+          "analysis_elapsed_ms": 91416,
+          "llm_pure_elapsed_ms": null,
+          "llm_overall_score": null
+        },
+        {
+          "rank": 5,
+          "job_id": "crawl-e43bcc466c387cf936bdfcde",
+          "title": "27秋-AI应用开发工程师（AIOps）（北京）-5389(J12461)",
+          "score": 68,
+          "stage1_score": 80,
+          "rule_score": 82,
+          "embedding_similarity": 0.8241,
+          "analysis_status": "succeeded",
+          "degraded_reason": null,
+          "analysis_error": null,
+          "analysis_elapsed_ms": 38511,
+          "llm_pure_elapsed_ms": 37244,
+          "llm_overall_score": 62
+        },
+        {
+          "rank": 6,
+          "job_id": "crawl-5a25275237b950f85a98bc67",
+          "title": "【2027校招】AI应用开发工程师",
+          "score": 66,
+          "stage1_score": 66,
+          "rule_score": 75,
+          "embedding_similarity": 0.8016,
+          "analysis_status": "degraded",
+          "degraded_reason": "item_timeout",
+          "analysis_error": "timeout",
+          "analysis_elapsed_ms": 91417,
+          "llm_pure_elapsed_ms": null,
+          "llm_overall_score": null
+        },
+        {
+          "rank": 7,
+          "job_id": "catl-36d380e76f2122d00f97cfd5",
+          "title": "高级Agent应用研发工程师",
+          "score": 62,
+          "stage1_score": 62,
+          "rule_score": 72,
+          "embedding_similarity": 0.8009,
+          "analysis_status": "degraded",
+          "degraded_reason": "item_timeout",
+          "analysis_error": "timeout",
+          "analysis_elapsed_ms": 91359,
+          "llm_pure_elapsed_ms": null,
+          "llm_overall_score": null
+        },
+        {
+          "rank": 8,
+          "job_id": "crawl-365659fca8cf39c7c5381865",
+          "title": "2027届-AI Agent开发工程师（北京）(J22513)",
+          "score": 62,
+          "stage1_score": 62,
+          "rule_score": 68,
+          "embedding_similarity": 0.8033,
+          "analysis_status": "degraded",
+          "degraded_reason": "item_timeout",
+          "analysis_error": "timeout",
+          "analysis_elapsed_ms": 91359,
+          "llm_pure_elapsed_ms": null,
+          "llm_overall_score": null
+        }
+      ]
+    },
+    {
+      "resume_id": "bench_java_backend",
+      "direction": "Java后端开发",
+      "concurrency": 3,
+      "task_status": "succeeded",
+      "task_error": null,
+      "embedding_status": "succeeded",
+      "parse_ms": 29,
+      "recall_ms": 4152,
+      "stage1_ready_ms": 16233,
+      "first_item_done_ms": 50137,
+      "total_after_parse_ms": 103039,
+      "total_ms": 103068,
+      "analysis_total": 8,
+      "analysis_completed": 8,
+      "llm_succeeded": 5,
+      "llm_failed": 3,
+      "cache_hits": 0,
+      "cache_misses": 16,
+      "cache_hit_rate": 0.0,
+      "top1": {
+        "job_id": "crawl-9bda4ba5ef8dc5311d8a6438",
+        "title": "SH项目组-车云通讯软件开发工程师（可实习）【2027届校招】(J20620)",
+        "score": 82
+      },
+      "top5": [
+        {
+          "job_id": "crawl-9bda4ba5ef8dc5311d8a6438",
+          "title": "SH项目组-车云通讯软件开发工程师（可实习）【2027届校招】(J20620)",
+          "score": 82
+        },
+        {
+          "job_id": "catl-3ba1526f8433bbcc29c67208",
+          "title": "数据分析平台建设\n-后端开发",
+          "score": 70
+        },
+        {
+          "job_id": "crawl-f7f4ff579964d5b50aec099f",
+          "title": "27秋-全栈开发工程师（服务端）-Golang（北京）-5398(J12470)",
+          "score": 64
+        },
+        {
+          "job_id": "crawl-bfdb4e1d7b8a350982e9bfa2",
+          "title": "27秋-全栈开发工程师（服务端）（北京）-5350(J12449)",
+          "score": 59
+        },
+        {
+          "job_id": "crawl-86fbbab24372e46c4d752973",
+          "title": "Java开发工程师(J14257)",
+          "score": 57
+        }
+      ],
+      "items": [
+        {
+          "rank": 1,
+          "job_id": "crawl-9bda4ba5ef8dc5311d8a6438",
+          "title": "SH项目组-车云通讯软件开发工程师（可实习）【2027届校招】(J20620)",
+          "score": 82,
+          "stage1_score": 75,
+          "rule_score": 71,
+          "embedding_similarity": 0.7674,
+          "analysis_status": "succeeded",
+          "degraded_reason": null,
+          "analysis_error": null,
+          "analysis_elapsed_ms": 39314,
+          "llm_pure_elapsed_ms": 35349,
+          "llm_overall_score": 86
+        },
+        {
+          "rank": 2,
+          "job_id": "catl-3ba1526f8433bbcc29c67208",
+          "title": "数据分析平台建设\n-后端开发",
+          "score": 70,
+          "stage1_score": 84,
+          "rule_score": 82,
+          "embedding_similarity": 0.7623,
+          "analysis_status": "succeeded",
+          "degraded_reason": null,
+          "analysis_error": null,
+          "analysis_elapsed_ms": 42232,
+          "llm_pure_elapsed_ms": 38186,
+          "llm_overall_score": 62
+        },
+        {
+          "rank": 3,
+          "job_id": "crawl-f7f4ff579964d5b50aec099f",
+          "title": "27秋-全栈开发工程师（服务端）-Golang（北京）-5398(J12470)",
+          "score": 64,
+          "stage1_score": 59,
+          "rule_score": 52,
+          "embedding_similarity": 0.7598,
+          "analysis_status": "succeeded",
+          "degraded_reason": null,
+          "analysis_error": null,
+          "analysis_elapsed_ms": 90829,
+          "llm_pure_elapsed_ms": 51296,
+          "llm_overall_score": 66
+        },
+        {
+          "rank": 4,
+          "job_id": "crawl-bfdb4e1d7b8a350982e9bfa2",
+          "title": "27秋-全栈开发工程师（服务端）（北京）-5350(J12449)",
+          "score": 59,
+          "stage1_score": 60,
+          "rule_score": 62,
+          "embedding_similarity": 0.7418,
+          "analysis_status": "succeeded",
+          "degraded_reason": null,
+          "analysis_error": null,
+          "analysis_elapsed_ms": 84238,
+          "llm_pure_elapsed_ms": 45753,
+          "llm_overall_score": 58
+        },
+        {
+          "rank": 5,
+          "job_id": "crawl-86fbbab24372e46c4d752973",
+          "title": "Java开发工程师(J14257)",
+          "score": 57,
+          "stage1_score": 57,
+          "rule_score": 47,
+          "embedding_similarity": 0.7684,
+          "analysis_status": "degraded",
+          "degraded_reason": "item_timeout",
+          "analysis_error": "timeout",
+          "analysis_elapsed_ms": 90863,
+          "llm_pure_elapsed_ms": null,
+          "llm_overall_score": null
+        },
+        {
+          "rank": 6,
+          "job_id": "crawl-886c284d9a8c00cf7edf0a5d",
+          "title": "27秋-大数据平台研发工程师（北京）-5396(J12468)",
+          "score": 56,
+          "stage1_score": 56,
+          "rule_score": 45,
+          "embedding_similarity": 0.7791,
+          "analysis_status": "degraded",
+          "degraded_reason": "item_timeout",
+          "analysis_error": "timeout",
+          "analysis_elapsed_ms": 90866,
+          "llm_pure_elapsed_ms": null,
+          "llm_overall_score": null
+        },
+        {
+          "rank": 7,
+          "job_id": "beisen-2027-backend",
+          "title": "2027届校招-后端工程师",
+          "score": 54,
+          "stage1_score": 54,
+          "rule_score": 65,
+          "embedding_similarity": 0.7246,
+          "analysis_status": "degraded",
+          "degraded_reason": "item_timeout",
+          "analysis_error": "timeout",
+          "analysis_elapsed_ms": 90820,
+          "llm_pure_elapsed_ms": null,
+          "llm_overall_score": null
+        },
+        {
+          "rank": 8,
+          "job_id": "catl-6858ae33e153b0dfc2771217",
+          "title": "储能EMS研发工程师（JAVA后端）",
+          "score": 47,
+          "stage1_score": 60,
+          "rule_score": 73,
+          "embedding_similarity": 0.72,
+          "analysis_status": "succeeded",
+          "degraded_reason": null,
+          "analysis_error": null,
+          "analysis_elapsed_ms": 41451,
+          "llm_pure_elapsed_ms": 35328,
+          "llm_overall_score": 40
+        }
+      ]
+    },
+    {
+      "resume_id": "bench_frontend",
+      "direction": "前端开发",
+      "concurrency": 3,
+      "task_status": "succeeded",
+      "task_error": null,
+      "embedding_status": "succeeded",
+      "parse_ms": 27,
+      "recall_ms": 3463,
+      "stage1_ready_ms": 10497,
+      "first_item_done_ms": 42552,
+      "total_after_parse_ms": 98694,
+      "total_ms": 98721,
+      "analysis_total": 8,
+      "analysis_completed": 8,
+      "llm_succeeded": 4,
+      "llm_failed": 4,
+      "cache_hits": 0,
+      "cache_misses": 16,
+      "cache_hit_rate": 0.0,
+      "top1": {
+        "job_id": "catl-68ea2614ca40fee7e526bcc1",
+        "title": "数据分析平台建设\n-前端开发",
+        "score": 70
+      },
+      "top5": [
+        {
+          "job_id": "catl-68ea2614ca40fee7e526bcc1",
+          "title": "数据分析平台建设\n-前端开发",
+          "score": 70
+        },
+        {
+          "job_id": "crawl-ef9c13af1bf77cd4f4039241",
+          "title": "前端开发工程师（2027）(J12728)",
+          "score": 69
+        },
+        {
+          "job_id": "crawl-3fd38ab56550c98ec7be4c5b",
+          "title": "SH项目组-前端开发-数据可视化工程师（可实习）【2027届校招】(J20625)",
+          "score": 66
+        },
+        {
+          "job_id": "crawl-29eb743ed3c5a9f2410dd5f6",
+          "title": "凤凰技术-Web前端开发助理工程师【2027届校招】(J21014)",
+          "score": 65
+        },
+        {
+          "job_id": "tencent-2112898585224982528",
+          "title": "腾讯AI网盘全栈开发高级工程师",
+          "score": 64
+        }
+      ],
+      "items": [
+        {
+          "rank": 1,
+          "job_id": "catl-68ea2614ca40fee7e526bcc1",
+          "title": "数据分析平台建设\n-前端开发",
+          "score": 70,
+          "stage1_score": 82,
+          "rule_score": 84,
+          "embedding_similarity": 0.7627,
+          "analysis_status": "succeeded",
+          "degraded_reason": null,
+          "analysis_error": null,
+          "analysis_elapsed_ms": 46279,
+          "llm_pure_elapsed_ms": 44845,
+          "llm_overall_score": 64
+        },
+        {
+          "rank": 2,
+          "job_id": "crawl-ef9c13af1bf77cd4f4039241",
+          "title": "前端开发工程师（2027）(J12728)",
+          "score": 69,
+          "stage1_score": 70,
+          "rule_score": 71,
+          "embedding_similarity": 0.7561,
+          "analysis_status": "succeeded",
+          "degraded_reason": null,
+          "analysis_error": null,
+          "analysis_elapsed_ms": 65932,
+          "llm_pure_elapsed_ms": 30237,
+          "llm_overall_score": 69
+        },
+        {
+          "rank": 3,
+          "job_id": "crawl-3fd38ab56550c98ec7be4c5b",
+          "title": "SH项目组-前端开发-数据可视化工程师（可实习）【2027届校招】(J20625)",
+          "score": 66,
+          "stage1_score": 82,
+          "rule_score": 77,
+          "embedding_similarity": 0.7784,
+          "analysis_status": "succeeded",
+          "degraded_reason": null,
+          "analysis_error": null,
+          "analysis_elapsed_ms": 70136,
+          "llm_pure_elapsed_ms": 67462,
+          "llm_overall_score": 58
+        },
+        {
+          "rank": 4,
+          "job_id": "crawl-29eb743ed3c5a9f2410dd5f6",
+          "title": "凤凰技术-Web前端开发助理工程师【2027届校招】(J21014)",
+          "score": 65,
+          "stage1_score": 72,
+          "rule_score": 66,
+          "embedding_similarity": 0.778,
+          "analysis_status": "succeeded",
+          "degraded_reason": null,
+          "analysis_error": null,
+          "analysis_elapsed_ms": 35656,
+          "llm_pure_elapsed_ms": 31784,
+          "llm_overall_score": 61
+        },
+        {
+          "rank": 5,
+          "job_id": "tencent-2112898585224982528",
+          "title": "腾讯AI网盘全栈开发高级工程师",
+          "score": 64,
+          "stage1_score": 64,
+          "rule_score": 59,
+          "embedding_similarity": 0.767,
+          "analysis_status": "degraded",
+          "degraded_reason": "item_timeout",
+          "analysis_error": "timeout",
+          "analysis_elapsed_ms": 91520,
+          "llm_pure_elapsed_ms": null,
+          "llm_overall_score": null
+        },
+        {
+          "rank": 6,
+          "job_id": "catl-6796fc3d7c8e260e9c31ff36",
+          "title": "前端开发工程师（平台化/agent产品化方向）",
+          "score": 60,
+          "stage1_score": 60,
+          "rule_score": 61,
+          "embedding_similarity": 0.7505,
+          "analysis_status": "degraded",
+          "degraded_reason": "item_timeout",
+          "analysis_error": "timeout",
+          "analysis_elapsed_ms": 91544,
+          "llm_pure_elapsed_ms": null,
+          "llm_overall_score": null
+        },
+        {
+          "rank": 7,
+          "job_id": "crawl-f7f4ff579964d5b50aec099f",
+          "title": "27秋-全栈开发工程师（服务端）-Golang（北京）-5398(J12470)",
+          "score": 59,
+          "stage1_score": 59,
+          "rule_score": 52,
+          "embedding_similarity": 0.7685,
+          "analysis_status": "degraded",
+          "degraded_reason": "item_timeout",
+          "analysis_error": "timeout",
+          "analysis_elapsed_ms": 91544,
+          "llm_pure_elapsed_ms": null,
+          "llm_overall_score": null
+        },
+        {
+          "rank": 8,
+          "job_id": "source-baidu-J100747",
+          "title": "上海-前端开发工程师(J100747)",
+          "score": 59,
+          "stage1_score": 59,
+          "rule_score": 63,
+          "embedding_similarity": 0.7424,
+          "analysis_status": "degraded",
+          "degraded_reason": "item_timeout",
+          "analysis_error": "timeout",
+          "analysis_elapsed_ms": 91509,
+          "llm_pure_elapsed_ms": null,
+          "llm_overall_score": null
+        }
+      ]
+    }
+  ]
+}

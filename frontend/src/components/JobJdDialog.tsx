@@ -31,6 +31,7 @@ export function JobFacts({ job }: { job: Job }) {
     ["届别", job.graduation_year || "未注明"],
     ["发布日期", job.published_at],
   ];
+  const url = job.application_url || job.source_url;
   return (
     <div className="job-facts">
       <dl>
@@ -44,8 +45,8 @@ export function JobFacts({ job }: { job: Job }) {
           <span>演示岗位，招聘信息与投递地址仅作示例。</span>
         ) : (
           <>
-            {job.source_url && /^https?:\/\//i.test(job.source_url) && (
-              <a href={job.source_url} target="_blank" rel="noopener noreferrer">
+            {url && /^https?:\/\//i.test(url) && (
+              <a href={url} target="_blank" rel="noopener noreferrer">
                 查看招聘来源 <ArrowUpRight size={15} />
               </a>
             )}

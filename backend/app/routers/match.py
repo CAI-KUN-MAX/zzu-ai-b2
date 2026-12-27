@@ -7,7 +7,7 @@ from fastapi.responses import StreamingResponse
 from openpyxl import Workbook
 from pydantic import BaseModel, StrictStr
 
-from app.routers.resumes import fail
+from app.errors import fail, validate_readable_resume
 
 router = APIRouter()
 
@@ -30,15 +30,10 @@ async def create_match(payload: MatchRequest, request: Request):
         fail(400, "TOO_MANY_RESUMES", "每次最多匹配 50 份简历")
     rows = []
     for identifier in dict.fromkeys(payload.resume_ids):
-        row = request.app.state.store.get("resumes", identifier)
-        if not row:
-            fail(404, "RESUME_NOT_FOUND", "简历不存在，请重新上传")
-        if row["status"] == "not_resume":
-            fail(422, "CONTENT_MISMATCH", "文件内容不是可用于匹配的简历，请重新上传")
-        if row["status"] not in {"ready", "need_review"}:
-            fail(409, "RESUME_NOT_READY", "简历尚未解析完成或解析失败，请重新上传")
-        if not row["text"].strip():
-            fail(400, "INVALID_INPUT", "简历文本为空，请重新上传")
+        row = validate_readable_resume(
+            request.app.state.store.get("resumes", identifier),
+            not_resume_message="文件内容不是可用于匹配的简历，请重新上传",
+        )
         rows.append(row)
     return {"task_id": request.app.state.match_jobs.enqueue(jd, rows)}
 

@@ -36,6 +36,13 @@ test("接口模式下身份重试、重复上传、解析轮询及失败任务�
             headers: { "Set-Cookie": "resume_csrf=fixture; Path=/" },
             json: { authenticated: false, user: null },
           });
+        case "/api/history":
+          return route.fulfill({ json: { items: [], total: 0, page: 1, page_size: 20 } });
+        case "/api/growth":
+          return route.fulfill({ json: { interview_count: 3, reports: [], goal: "auto",
+            achievements: [], latest_score: 86, latest_change: null } });
+        case "/api/growth/practices":
+          return route.fulfill({ json: { items: [] } });
         case "/api/jobs":
           return route.fulfill({ json: { total: catalogue.jobs.length, items: catalogue.jobs,
             catalogue_version: catalogue.catalogue_version, page: 1, page_size: 100 } });
@@ -78,6 +85,12 @@ test("接口模式下身份重试、重复上传、解析轮询及失败任务�
     expect(submitted).toEqual([{ resume_id: resume.resume_id }, { resume_id: resume.resume_id }]);
     expect(uploads).toBe(2);
     expect(polls).toBe(2);
+    await button("历史记录").click();
+    await expect(page.getByText(/这里还没有/)).toBeVisible();
+    await button("我的成长中心").click();
+    await expect(page.getByText(/最近评分：86/)).toBeVisible();
+    await page.goBack();
+    await expect(button("刷新记录")).toBeVisible();
     expect(unexpected).toEqual([]);
   } finally {
     await server.close();

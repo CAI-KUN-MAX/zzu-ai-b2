@@ -24,7 +24,7 @@ const links = [
   { id: "result", title: "匹配结果", icon: ChartNoAxesColumn },
   { id: "records", title: "历史记录", icon: Clock3 },
 ] as const;
-export type Route = (typeof links)[number]["id"];
+export type Route = (typeof links)[number]["id"] | "growth";
 
 const appearances = [
   { id: "light", title: "浅色", icon: Sun },
@@ -171,7 +171,7 @@ export function Navigation({ current, navigate, auth, onLogin, onLogout }: Props
                   </div>
                 )}
               </>
-            ) : (
+            ) : IS_MOCK_MODE && (
               <button
                 className="nav-login"
                 onClick={() => {

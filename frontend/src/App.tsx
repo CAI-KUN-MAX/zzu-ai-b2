@@ -1,3 +1,6 @@
+import { IS_MOCK_MODE } from "./api/http";
+import { HistoryPage as ServerHistory } from "./components/ServerHistory";
+import { GrowthPage } from "./components/GrowthPage";
 import { useEffect, useState } from "react";
 import { createJobRecommendation } from "./api/jobs";
 import { useAuth } from "./lib/useAuth";
@@ -24,6 +27,7 @@ function currentRoute(): Route {
       return "result";
     case "#jobs":
       return "jobs";
+    case "#growth": return IS_MOCK_MODE ? "records" : "growth";
     case "#records":
       return "records";
     default:
@@ -161,7 +165,20 @@ function Workspace({ auth }: { auth: ReturnType<typeof useAuth> }) {
             }
           />
         )}
-        {route === "records" && (
+        {route === "growth" && <GrowthPage key={task} initialId={task} />}
+        {route === "records" && !IS_MOCK_MODE && (
+          <div className="container-page">
+            <Button variant="secondary" onClick={() => navigate("growth")}>我的成长中心</Button>
+            <ServerHistory authenticated={!!auth.user} onOpenMatch={open}
+              onOpenGrowth={id => navigate("growth", id)}
+              onUseResume={entry => {
+                if (!entry.ingest_task_id || workspace.upload.uploading) return;
+                workspace.upload.restore(entry.ingest_task_id);
+                onBrowse();
+              }} />
+          </div>
+        )}
+        {route === "records" && IS_MOCK_MODE && (
           <HistoryPage
             records={records}
             resume={workspace.resume}
@@ -180,6 +197,7 @@ function Workspace({ auth }: { auth: ReturnType<typeof useAuth> }) {
             <JobResultPage
               key={match.taskId}
               {...match}
+              onOpenGrowth={id => navigate("growth", id)}
               interviewOpen={interview}
               onInterviewOpenChange={setInterview}
               onReset={onBrowse}

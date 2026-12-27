@@ -331,7 +331,7 @@ class ScoringRulesTests(unittest.TestCase):
         self.assertFalse(keyword_in_resume("Go", text + "Google", glued_runs(text + "Google")))
 
     def test_diagnose_http_failure_is_normalized(self):
-        with patch("app.routers.diagnose.diagnose", new=AsyncMock(side_effect=HTTPException(504))):
+        with patch("app.diagnosis_service.diagnose", new=AsyncMock(side_effect=HTTPException(504))):
             with self.assertRaises(LlmError):
                 asyncio.run(run_diagnose(TEXT, JD))
 

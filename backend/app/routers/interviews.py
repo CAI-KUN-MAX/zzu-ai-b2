@@ -49,7 +49,13 @@ async def recover_interview(interview_id: str, request: Request):
 async def submit_answer(interview_id: str, payload: InterviewAnswer, request: Request):
     request_id = uuid.uuid4().hex
     try:
-        return await request.app.state.interviews.answer(interview_id, payload, request_id)
+        result = await request.app.state.interviews.answer(interview_id, payload, request_id)
+        if result["status"] == "completed":
+            try:
+                request.app.state.growth.start(request.state.owner, interview_id, automatic=True)
+            except Exception as exc:
+                logger.warning("growth_auto_start category=%s", type(exc).__name__)
+        return result
     except HTTPException as exc:
         rethrow(exc, request_id)
     except Exception as exc:

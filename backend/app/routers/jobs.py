@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Query, Request
 
+from app.errors import fail
 from app.job_schemas import (ApplicationStatus, Category, Education, Job, JobList,
                              JobMatchRequest, JobMatchTask, JobRecommendationRequest, MatchContext, TaskCreated)
-from app.routers.resumes import fail
 from app.schemas import ErrorResponse
 
 router = APIRouter(responses={status: {"model": ErrorResponse} for status in (400, 404, 409, 422)})
@@ -47,3 +47,8 @@ async def get_job_match(task_id: str, request: Request):
 @router.get("/api/job-matches/{task_id}/items/{job_id}/context", response_model=MatchContext)
 async def get_context(task_id: str, job_id: str, request: Request):
     return request.app.state.job_matches.context(task_id, job_id)
+
+
+@router.post("/api/job-matches/{task_id}/items/{job_id}/retry", status_code=202, response_model=TaskCreated)
+async def retry_job_analysis(task_id: str, job_id: str, request: Request, use_cache: bool = Query(False)):
+    return request.app.state.job_matches.retry_item(task_id, job_id, owner=request.state.owner, use_cache=use_cache)

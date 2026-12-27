@@ -90,6 +90,11 @@ export function useResumeUpload(initialTask: string | null) {
   }
 
   return {
+    restore(id: string) {
+      if (sending.current || id === taskId) return;
+      remove();
+      setTaskId(id);
+    },
     taskId, file, resume, item, busy, uploading, parsing, accept, remove, validationError,
     error: error || null,
     retry: error && poll.transient ? poll.retry : error && file ? () => void accept([file]) : undefined,

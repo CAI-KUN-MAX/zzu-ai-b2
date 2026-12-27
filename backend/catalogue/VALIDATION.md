@@ -137,3 +137,21 @@
 ```
 
 验收脚本对结构错误、重复 ID、未来日期、open JD 缺少职责或要求报错；数量检查分别报告测试池与可投岗位。2026-10-27 复核结果为 structural_validation=passed、testing_target_met=true、open=11、target_met=false；`--require-target` 因可投数量及配额缺口返回非零，符合预期。
+
+
+## 2026-12-09 扩容至 3,107 岗与原 1,000 岗状态巡检台账
+
+- **正式目录版本**：`2026-12-09.expand-3000plus`（原目录备份位于 `backend/data/backups/jobs.v1.backup-20261209-1000.json`）。
+- **原有 1,000 岗状态巡检**（详见 `backend/data/link_audit_20261209.json` 与 `backend/data/staging_20261209/existing_jobs_audit.json`）：
+  - 原 276 条 `open` 岗对应 278 个独立 URL，实测 **242 个 HTTP 200 可达**，无 404/410 明确下架；
+  - **36 个 URL（影响 38 条原 `open` 岗）暂不可达**（30 个 `jy.scu.edu.cn` 502、4 个高校网 403、2 个 `jdjyw.jlu.edu.cn` 超时），按保守原则降级为 `unverified`；
+  - 原库仍保留全部 1,000 条记录（未删除历史条目），已知 236 条原 `open` 缺 `application_url`、87 条缺 `published_at`、5 条早于 2026 年（均为 `unverified`）。
+- **本轮新增来源（均经 `job-data-pipeline` 合规公开接口采集与 `pipeline.py convert` 契约校验，跨源去重跳过 92 条重复）**：
+  - 腾讯官方公开招聘 JSON API（`careers.tencent.com`）：净增 **1,058 条**（含 943 + 115 补采），全量含官网 `application_url` 与完整 JD；
+  - GitHub Copilot 采集（宁德时代 Moka 社招/校招 + 中兴通讯校招）：净增 **906 条**（去重 85 条），全量含官网 `application_url`；
+  - 多元行业公开 Moka API（大疆 99、小鹏汽车 36、三一重工 7、海康威视 1）：净增 **143 条**；
+  - Qoder CN 24365 采集脚本（`backend/data/staging_20261209/qoder_cn/collect_ncss.py`）：已完成 257 次列表请求（4,596 个候选池），因服务重启中断于详情阶段，保留可随时续跑；
+  - BOSS 直聘：依合规红线不绕过反爬/登录限制，未纳入直采。
+- **官方验收结果**（`check_job_catalogue.py --as-of 2026-12-09 --require-target`）：
+  - `structural_validation: "passed"`，`target_met: true`，`major_coverage_met: true`；
+  - 总计 **3,107 条**（`open: 2,320`，`unverified: 787`），`open_undergraduate: 1,975`，`open_postgraduate: 295`。

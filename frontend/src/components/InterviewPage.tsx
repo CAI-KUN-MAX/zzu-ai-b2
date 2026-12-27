@@ -18,6 +18,7 @@ interface InterviewPageProps {
   jdText: string;
   jobTitle?: string;
   confirmedTips?: string[];
+  onOpenGrowth: (id: string) => void;
   onExit: (confirmedTips?: string[]) => void;
 }
 
@@ -60,14 +61,14 @@ function Welcome({ resumeName, resumeStatus, job, interview }: WelcomeProps) {
           {pending === "recover" ? "正在恢复面试…" : pending === "create" ? "正在出题…" : <>开始第 1 轮<ArrowRight size={19} /></>}
         </Button>
       </div>
-      <p className="iv-note">{IS_MOCK_MODE ? "本次使用示例问题与反馈，仅供体验。" : "AI 生成的问题和反馈仅供练习，不代表录用判断。"}</p>
+      <p className="iv-note">{IS_MOCK_MODE ? "本次使用示例问题与反馈，仅供体验。" : "AI 生成的问题和反馈仅供练习，必要时使用标注的系统备用题，不代表录用判断。"}</p>
       <p className="sr-only">目标岗位为{job}</p>
     </div>
   );
 }
 
 export function InterviewPage({
-  resumeId, resumeName, resumeStatus, jobTitle, jdText, confirmedTips, onExit,
+  resumeId, resumeName, resumeStatus, jobTitle, jdText, confirmedTips, onExit, onOpenGrowth,
 }: InterviewPageProps) {
   const interview = useInterview(resumeId, jdText);
   const { session, rounds, pending, setAnswer, words } = interview;
@@ -158,6 +159,7 @@ export function InterviewPage({
         {complete && (
           <>
             <p className="iv-note">{resumeName} · 共 {rounds.length} 轮，以下内容整理自每轮反馈。</p>
+            {!IS_MOCK_MODE && <Button onClick={() => onOpenGrowth(session.interview_id)}>查看深度复盘与成长中心</Button>}
             <InterviewReview rounds={rounds} reportState={reportState} checked={checked}
               onCheck={(key, value) => setChoices((current) => ({ ...current, [key]: value }))}
               onExit={exit} onRestart={() => { setChoices({}); interview.restart(); }} />

@@ -30,6 +30,8 @@ class MetaInfo(BaseModel):
     model: str = "mock-model"
     mode: str = "mock"
     elapsed_ms: int = 100
+    evidence_total: Optional[int] = None
+    evidence_kept: Optional[int] = None
 
 class DiagnoseResponse(BaseModel):
     request_id: str
@@ -41,6 +43,7 @@ class DiagnoseResponse(BaseModel):
     gaps: List[Gap]
     summary: str
     disclaimer: str = "AI诊断结果仅供参考，请以实际岗位要求为准。"
+    evidence_degraded: bool = False
     meta: MetaInfo
 
 class ErrorDetail(BaseModel):

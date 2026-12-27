@@ -4,13 +4,9 @@ import json
 import logging
 import os
 import re
-import sqlite3
 import time
-import uuid
 import zipfile
 from collections import Counter
-from contextlib import contextmanager
-from datetime import datetime, timezone
 from pathlib import Path
 
 from docx import Document
@@ -21,9 +17,9 @@ from pypdf import PdfReader
 from pypdf.errors import DependencyError, FileNotDecryptedError
 from app.ocr import OcrUnavailable, get_provider, recognize_image
 from app.resume_content import classify_resume
+from app.storage import RESTART_ERROR, Store, data_directory, now
 
 logger = logging.getLogger(__name__)
-RESTART_ERROR = {"code": "TASK_INTERRUPTED", "message": "服务重启，任务已中断，请重试"}
 
 
 class IngestError(Exception):
@@ -31,13 +27,6 @@ class IngestError(Exception):
         super().__init__(message)
         self.status = status
         self.detail = {"code": code, "message": message}
-
-
-def data_directory():
-    # Relative DATA_DIR values are anchored at the repository, never the shell cwd.
-    root = Path(__file__).resolve().parents[2]
-    path = Path(os.getenv("DATA_DIR", "backend/data"))
-    return path if path.is_absolute() else root / path
 
 
 def clean_text(text):
@@ -98,10 +87,12 @@ def extract_text(path, kind, max_pages):
             pages = len(reader.pages)
             if pages > max_pages:
                 raise IngestError(415, "UNSUPPORTED_FILE", f"PDF 最多支持 {max_pages} 页，请拆分后上传")
-            text = "\n".join(page.extract_text() or "" for page in reader.pages)
+            page_texts = [page.extract_text() or "" for page in reader.pages]
+            text = "\n".join(page_texts)
             source = "pdf_text"
             if not pages:
                 raise IngestError(422, "OCR_FAILED", "PDF 没有可读取的页面")
+            sparse_pages = [idx for idx, page_text in enumerate(page_texts) if len(page_text.strip()) < 40]
             if len(text.strip()) / pages < 80:
                 ocr = get_provider()
                 try:
@@ -119,15 +110,50 @@ def extract_text(path, kind, max_pages):
                         low_conf += recognized.low_conf
                 text = "\n".join(parts)
                 source, provider = "pdf_ocr", "rapidocr"
+            elif sparse_pages:
+                # 混合型 PDF（部分页面有文字、部分页面是扫描图片）：仅对低文本页做逐页 OCR 兜底，防止静默丢页。
+                try:
+                    ocr = get_provider()
+                    import pymupdf
+                    with pymupdf.open(path) as document:
+                        for idx in sparse_pages:
+                            page = document[idx]
+                            if page.rect.width * page.rect.height * (200 / 72) ** 2 > 25_000_000:
+                                continue
+                            recognized = ocr.recognize_png(page.get_pixmap(dpi=200, alpha=False).tobytes("png"))
+                            if recognized.text.strip():
+                                page_texts[idx] = recognized.text
+                                low_conf += recognized.low_conf
+                                source, provider = "pdf_ocr", "rapidocr"
+                    text = "\n".join(page_texts)
+                except (OcrUnavailable, ImportError):
+                    pass
         elif kind == "docx":
             document = Document(path)
             blocks = []
+            seen_extra = set()
+            for section in document.sections:
+                for container in (section.header, section.footer):
+                    if container is None:
+                        continue
+                    for p in container.paragraphs:
+                        val = p.text.strip()
+                        if val and val not in seen_extra:
+                            seen_extra.add(val)
+                            blocks.append(val)
             for element in document.element.body:
                 if element.tag == qn("w:p"):
                     blocks.append(Paragraph(element, document).text)
                 elif element.tag == qn("w:tbl"):
                     blocks.extend(" | ".join(cell.text for cell in row.cells)
                                   for row in Table(element, document).rows)
+                # 提取嵌入在绘图/形状文本框中的文字（国内简历模板常用文本框放个人信息与标题）
+                for txbx in element.iter(qn("w:txbxContent")):
+                    for p_el in txbx.iter(qn("w:p")):
+                        val = "".join(t.text or "" for t in p_el.iter(qn("w:t"))).strip()
+                        if val and val not in seen_extra:
+                            seen_extra.add(val)
+                            blocks.append(val)
             text = "\n".join(blocks)
         else:
             # Check availability before decoding, so unavailable deployments give
@@ -149,132 +175,6 @@ def extract_text(path, kind, max_pages):
     return dict(text=text, chars=len(text), pages=pages, source=source, provider=provider, low_conf=low_conf,
                 elapsed_ms=int((time.monotonic() - start) * 1000),
                 status=classification.status, error=classification.error)
-
-
-class Store:
-    def __init__(self, directory):
-        self.directory = directory
-        directory.mkdir(parents=True, exist_ok=True)
-        (directory / "uploads").mkdir(exist_ok=True)
-        self.path = directory / "app.db"
-
-    @contextmanager
-    def connect(self):
-        connection = sqlite3.connect(self.path, timeout=10)
-        connection.row_factory = sqlite3.Row
-        try:
-            with connection:
-                yield connection
-        finally:
-            connection.close()
-
-    def initialize(self):
-        with self.connect() as db:
-            db.executescript("""
-                CREATE TABLE IF NOT EXISTS resumes (
-                    id TEXT PRIMARY KEY, name TEXT NOT NULL, sha256 TEXT NOT NULL UNIQUE,
-                    file_path TEXT NOT NULL, source TEXT NOT NULL, text TEXT NOT NULL DEFAULT '',
-                    chars INTEGER DEFAULT 0, pages INTEGER DEFAULT 0, provider TEXT DEFAULT '',
-                    elapsed_ms INTEGER DEFAULT 0, status TEXT NOT NULL DEFAULT 'parsing',
-                    error TEXT, created_at TEXT NOT NULL);
-                CREATE TABLE IF NOT EXISTS tasks (
-                    id TEXT PRIMARY KEY, kind TEXT NOT NULL, status TEXT NOT NULL,
-                    stage TEXT DEFAULT '', progress INTEGER DEFAULT 0, payload TEXT DEFAULT '{}',
-                    result TEXT, error TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
-                CREATE TABLE IF NOT EXISTS llm_cache (
-                    key TEXT PRIMARY KEY, result TEXT NOT NULL, created_at TEXT NOT NULL);
-            """)
-            if "low_conf" not in {row[1] for row in db.execute("PRAGMA table_info(resumes)")}:
-                db.execute("ALTER TABLE resumes ADD COLUMN low_conf INTEGER NOT NULL DEFAULT 0")
-            if "owner" not in {row[1] for row in db.execute("PRAGMA table_info(resumes)")}:
-                # Rebuild to remove the legacy global UNIQUE constraint on sha256.
-                db.execute("BEGIN IMMEDIATE")
-                db.execute("ALTER TABLE resumes RENAME TO resumes_legacy")
-                db.execute("""CREATE TABLE resumes (
-                    id TEXT PRIMARY KEY, name TEXT NOT NULL, sha256 TEXT NOT NULL,
-                    file_path TEXT NOT NULL, source TEXT NOT NULL, text TEXT NOT NULL DEFAULT '',
-                    chars INTEGER DEFAULT 0, pages INTEGER DEFAULT 0, provider TEXT DEFAULT '',
-                    elapsed_ms INTEGER DEFAULT 0, status TEXT NOT NULL DEFAULT 'parsing',
-                    error TEXT, created_at TEXT NOT NULL, low_conf INTEGER NOT NULL DEFAULT 0,
-                    owner TEXT)""")
-                db.execute("INSERT INTO resumes (id,name,sha256,file_path,source,text,chars,pages,provider,elapsed_ms,status,error,created_at,low_conf) SELECT id,name,sha256,file_path,source,text,chars,pages,provider,elapsed_ms,status,error,created_at,low_conf FROM resumes_legacy")
-                db.execute("DROP TABLE resumes_legacy")
-            db.execute("CREATE INDEX IF NOT EXISTS resumes_owner_hash ON resumes(owner,sha256)")
-        self.interrupt()
-
-    def interrupt(self):
-        error = json.dumps(RESTART_ERROR, ensure_ascii=False)
-        with self.connect() as db:
-            db.execute("UPDATE tasks SET status='failed', stage='任务已中断', error=?, updated_at=? "
-                       "WHERE status IN ('queued','running')", (error, now()))
-            db.execute("UPDATE resumes SET status='failed', error=? WHERE status='parsing'", (error,))
-
-    def get(self, table, identifier):
-        assert table in {"tasks", "resumes"}
-        with self.connect() as db:
-            row = db.execute(f"SELECT * FROM {table} WHERE id=?", (identifier,)).fetchone()
-            return dict(row) if row else None
-
-    def update(self, table, identifier, **fields):
-        assert table in {"tasks", "resumes"}
-        if table == "tasks":
-            fields["updated_at"] = now()
-        for key in ("error", "result"):
-            if key in fields and fields[key] is not None:
-                fields[key] = json.dumps(fields[key], ensure_ascii=False)
-        with self.connect() as db:
-            db.execute(f"UPDATE {table} SET " + ",".join(f"{key}=?" for key in fields) + " WHERE id=?",
-                       [*fields.values(), identifier])
-
-    def grant_guest(self, identifier, resources):
-        # Merge under a write transaction so parallel requests cannot lose grants.
-        with self.connect() as db:
-            db.execute("BEGIN IMMEDIATE")
-            row = db.execute("SELECT payload FROM tasks WHERE id=? AND kind='guest_acl'", (identifier,)).fetchone()
-            existing = set(json.loads(row["payload"])["resources"]) if row else set()
-            payload = json.dumps({"resources": sorted(existing | set(resources))})
-            db.execute("INSERT INTO tasks (id,kind,status,payload,created_at,updated_at) VALUES (?,'guest_acl','succeeded',?,?,?) "
-                       "ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,updated_at=excluded.updated_at",
-                       (identifier, payload, now(), now()))
-
-    def enqueue(self, uploads, owner):
-        """Deduplicate only within the current identity, including its legacy grants."""
-        task_id = uuid.uuid4().hex
-        ids = []
-        with self.connect() as db:
-            db.execute("BEGIN IMMEDIATE")
-            acl = db.execute("SELECT payload FROM tasks WHERE id=? AND kind='guest_acl'", (owner,)).fetchone()
-            owned = set(json.loads(acl["payload"]).get("resources", [])) if acl else set()
-            for upload in uploads:
-                candidates = db.execute("SELECT id,status,owner FROM resumes WHERE sha256=?", (upload["sha256"],)).fetchall()
-                existing = next ( (row for row in candidates if row["owner"] == owner or (row["owner"] is None and row["id"] in owned)), None)
-                if existing:
-                    resume_id = existing["id"]
-                    # Failed rows may be retried after OCR is enabled or service restarts.
-                    if existing["status"] == "failed":
-                        db.execute("UPDATE resumes SET status='parsing',error=NULL WHERE id=?", (resume_id,))
-                else:
-                    resume_id = uuid.uuid4().hex
-                    final = self.directory / "uploads" / resume_id
-                    upload["path"].replace(final)
-                    db.execute("INSERT INTO resumes (id,name,sha256,file_path,source,created_at,owner) VALUES (?,?,?,?,?,?,?)",
-                               (resume_id, upload["name"], upload["sha256"], str(final), upload["kind"], now(), owner))
-                if resume_id not in ids:
-                    ids.append(resume_id)
-            db.execute("INSERT INTO tasks (id,kind,status,stage,payload,created_at,updated_at) "
-                       "VALUES (?,'ingest','queued','等待解析',?,?,?)",
-                       (task_id, json.dumps({"resume_ids": ids}), now(), now()))
-            owned.update(ids)
-            owned.add(task_id)
-            acl_payload = json.dumps({"resources": sorted(owned)})
-            db.execute("INSERT INTO tasks (id,kind,status,payload,created_at,updated_at) VALUES (?,'guest_acl','succeeded',?,?,?) "
-                       "ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,updated_at=excluded.updated_at",
-                       (owner, acl_payload, now(), now()))
-        return task_id
-
-
-def now():
-    return datetime.now(timezone.utc).isoformat()
 
 
 class IngestJobs:

@@ -1,0 +1,31 @@
+{
+  "interview_id": "example-interview",
+  "status": "succeeded",
+  "error": null,
+  "report": {
+    "version": "1",
+    "generated_at": "2026-01-01T00:00:00+00:00",
+    "job_direction": "计算机",
+    "overall_score": 80.0,
+    "summary": "示例：回答展示了测试思路，仍可补充边界条件。",
+    "strengths": ["说明了验证方法"],
+    "weaknesses": ["缺少边界条件"],
+    "priorities": ["补充异常情况", "解释个人贡献", "说明验证步骤"],
+    "advice": ["结合真实经历练习描述测试过程"],
+    "dimensions": {
+      "professional_knowledge": {"score": 80, "reason": "提到测试方法", "evidence": [{"round": 1, "quote": "使用单元测试"}]},
+      "logical_thinking": {"score": 80, "reason": "说明了验证步骤", "evidence": [{"round": 1, "quote": "使用单元测试"}]},
+      "communication": {"score": 80, "reason": "回答清楚", "evidence": [{"round": 1, "quote": "使用单元测试"}]},
+      "project_practice": {"score": 80, "reason": "提到了实际方法", "evidence": [{"round": 1, "quote": "使用单元测试"}]},
+      "problem_solving": {"score": 80, "reason": "提出了验证方案", "evidence": [{"round": 1, "quote": "使用单元测试"}]},
+      "job_fit": {"score": 80, "reason": "回答涉及岗位测试要求", "evidence": [{"round": 1, "quote": "使用单元测试"}]}
+    },
+    "rounds": [
+      {"round": 1, "question": "如何验证接口？", "answer": "我使用单元测试验证接口。", "analysis": "可以补充边界条件。", "example": "我先使用单元测试，再补充待确认的边界条件。", "rationale": "在真实经历基础上组织答案。"},
+      {"round": 2, "question": "如何分析问题？", "answer": "我先分析需求。", "analysis": "可以说明拆解步骤。", "example": "我先分析需求，再说明具体步骤。", "rationale": "增强条理。"},
+      {"round": 3, "question": "如何沟通？", "answer": "我会与团队沟通。", "analysis": "可以补充沟通内容。", "example": "我会与团队沟通，具体细节待补充。", "rationale": "不虚构经历。"},
+      {"round": 4, "question": "如何处理异常？", "answer": "我会检查异常。", "analysis": "可以说明检查顺序。", "example": "我会先检查异常，再说明待补充的验证步骤。", "rationale": "使步骤清晰。"},
+      {"round": 5, "question": "如何学习岗位技能？", "answer": "我会学习岗位技能。", "analysis": "可以补充计划。", "example": "我会学习岗位技能，具体计划待补充。", "rationale": "避免虚构成果。"}
+    ]
+  }
+}

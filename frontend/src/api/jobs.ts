@@ -199,6 +199,19 @@ export async function getJob(jobId: string): Promise<Job> {
   return request<Job>(`/api/jobs/${encodeURIComponent(jobId)}`);
 }
 
+export async function retryJobAnalysis(
+  taskId: string,
+  jobId: string,
+  options?: { useCache?: boolean }
+): Promise<{ task_id: string }> {
+  if (IS_MOCK_MODE) return createJobMatch(mockMatches.get(taskId)?.resumeId ?? "mock-resume", [jobId]);
+  const query = options?.useCache ? "?use_cache=true" : "";
+  return request<{ task_id: string }>(
+    `/api/job-matches/${encodeURIComponent(taskId)}/items/${encodeURIComponent(jobId)}/retry${query}`,
+    { method: "POST", timeoutMessage: "重新分析请求超时，请稍后重试" }
+  );
+}
+
 /** GET /api/job-matches/{task_id} */
 export async function getJobMatchTask(
   taskId: string,

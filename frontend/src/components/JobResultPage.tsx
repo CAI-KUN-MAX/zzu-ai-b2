@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FileText, ListRestart } from "lucide-react";
 import type { Job, JobMatchItem, ResumeStatus } from "../types";
-import { createJobMatch, createJobRecommendation, getJob, getJobMatchTask } from "../api/jobs";
+import { retryJobAnalysis, createJobMatch, createJobRecommendation, getJob, getJobMatchTask } from "../api/jobs";
 import { readInterviewTips, saveInterviewTips } from "../lib/interviewTips";
 import { useTask } from "../lib/useTask";
 import { useLayerBack } from "../lib/useLayerBack";
@@ -19,6 +19,7 @@ interface JobResultPageProps {
   resumeStatus: ResumeStatus;
   jobIndex: Record<string, Job>;
   jobIds: string[];
+  onOpenGrowth: (id: string) => void;
   onReset: () => void;
   mode?: "recommend" | "manual";
   onRestart: (taskId: string) => void;
@@ -50,9 +51,71 @@ function useResultJobs(items: JobMatchItem[], jobIndex: Record<string, Job>) {
 
 export function JobResultPage({
   taskId, resumeId, resumeName, resumeStatus, jobIndex, jobIds,
-  onReset, onRestart, mode, interviewOpen, onInterviewOpenChange,
+  onOpenGrowth, onReset, onRestart, mode, interviewOpen, onInterviewOpenChange,
 }: JobResultPageProps) {
   const { data: task, error, transient, polling, retry } = useTask(getJobMatchTask, taskId);
+  const [overrides, setOverrides] = useState<Record<string, JobMatchItem>>({});
+  const [retryTaskIds, setRetryTaskIds] = useState<Record<string, string>>({});
+  const [itemRetry, setItemRetry] = useState<{ jobId: string; taskId: string | null; startedAt: string } | null>(null);
+  const [itemRetryError, setItemRetryError] = useState<string | null>(null);
+  const retryInFlight = useRef(false);
+  const currentTaskId = useRef(taskId);
+  currentTaskId.current = taskId;
+  const { data: retryTask, error: retryPollError, polling: retryPolling, transient: retryTransient, retry: refetchRetry } = useTask(getJobMatchTask, itemRetry?.taskId ?? null);
+  useEffect(() => {
+    if (itemRetry?.taskId && retryPollError && !retryPolling && !retryTransient) {
+      setOverrides(previous => {
+        const next = { ...previous };
+        delete next[itemRetry.jobId];
+        return next;
+      });
+      setRetryTaskIds(previous => {
+        const next = { ...previous };
+        delete next[itemRetry.jobId];
+        return next;
+      });
+      setItemRetryError(retryPollError);
+      setItemRetry(null);
+      retryInFlight.current = false;
+    }
+  }, [itemRetry?.taskId, retryPollError, retryPolling, retryTransient]);
+  useEffect(() => {
+    setOverrides({}); setRetryTaskIds({}); setItemRetry(null); setItemRetryError(null); retryInFlight.current = false;
+  }, [taskId]);
+  useEffect(() => {
+    if (!retryTask || !itemRetry?.taskId) return;
+    const item = retryTask.items.find(i => i.job_id === itemRetry.jobId);
+    if (item) {
+      setOverrides(previous => ({ ...previous, [item.job_id]: item }));
+      setRetryTaskIds(previous => ({ ...previous, [item.job_id]: itemRetry.taskId! }));
+    }
+    if (retryTask.status === "succeeded" || retryTask.status === "failed") {
+      retryInFlight.current = false;
+      if (retryTask.status === "failed") setItemRetryError(retryTask.error ?? "重新分析未完成，请重试");
+      setItemRetry(null);
+    }
+  }, [retryTask, itemRetry?.taskId]);
+  const autoTriggered = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    autoTriggered.current.clear();
+  }, [taskId]);
+
+  async function handleItemRetry(jobId: string, options?: { useCache?: boolean }) {
+    if (retryInFlight.current) return;
+    retryInFlight.current = true;
+    setItemRetryError(null);
+    const parentId = taskId;
+    setItemRetry({ jobId, taskId: null, startedAt: new Date().toISOString() });
+    try {
+      const created = await retryJobAnalysis(parentId, jobId, options);
+      if (currentTaskId.current === parentId) setItemRetry(previous => previous ? { ...previous, taskId: created.task_id } : null);
+    } catch (error) {
+      if (currentTaskId.current === parentId) {
+        setItemRetryError(error instanceof Error ? error.message : "重新分析未能发起");
+        setItemRetry(null); retryInFlight.current = false;
+      }
+    }
+  }
   const [restarting, setRestarting] = useState(false);
   const [restartError, setRestartError] = useState<string>();
   const restartInFlight = useRef(false);
@@ -68,9 +131,9 @@ export function JobResultPage({
   useLayerBack(interviewing, () => onInterviewOpenChange(false));
 
   const items = useMemo(() => {
-    const sorted = [...(task?.items ?? [])].sort((a, b) => b.score - a.score);
-    return mode === "recommend" ? sorted.slice(0, 8) : sorted;
-  }, [task, mode]);
+    const sorted = (task?.items ?? []).map(item => overrides[item.job_id] ?? item).sort((a, b) => b.score - a.score);
+    return mode === "recommend" ? sorted.slice(0, 20) : sorted;
+  }, [task, mode, overrides]);
   const selected = items.find(item => item.job_id === selectedId) ?? items[0];
   const jobs = useResultJobs(items, jobIndex);
 
@@ -85,6 +148,11 @@ export function JobResultPage({
 
   function choose(id: string) {
     setSelectedId(id);
+    const item = items.find(row => row.job_id === id);
+    if (item?.degraded_reason === "not_selected" && !item.report && !retryInFlight.current && !autoTriggered.current.has(id)) {
+      autoTriggered.current.add(id);
+      void handleItemRetry(id, { useCache: true });
+    }
     const top = layout.current?.getBoundingClientRect().top;
     if (top !== undefined && top < 0) layout.current?.scrollIntoView({ block: "start" });
   }
@@ -135,7 +203,7 @@ export function JobResultPage({
           jdText={interview.request.jd_text}
           jobTitle={interview.title}
           confirmedTips={tips[interview.jobId]}
-          onExit={exitInterview}
+          onOpenGrowth={onOpenGrowth} onExit={exitInterview}
         />
       )}
       <div className="container-page match-results" hidden={interviewing}>
@@ -156,6 +224,14 @@ export function JobResultPage({
           task={task} error={error} transient={transient} polling={polling}
           restarting={restarting} onRestart={restart} onRefetch={retry}
         />
+        {itemRetryError && <p role="alert">{itemRetryError}</p>}
+        {itemRetry && <p role="status">正在重新分析岗位…</p>}
+        {retryTransient && retryPollError && <Button onClick={refetchRetry}>重新获取分析进度</Button>}
+        {selected && task?.status === "succeeded" && selected.degraded && (
+          <Button variant="secondary" disabled={!!itemRetry} onClick={() => handleItemRetry(selected.job_id)}>
+            重新分析 · {selected.title}
+          </Button>
+        )}
         {restartError && <p role="alert" className="match-error">{restartError}</p>}
         {!selected && task?.status === "succeeded" && (
           <EmptyState title="暂时没有匹配的岗位" description="可以从岗位目录中手动选择感兴趣的岗位。">
@@ -168,7 +244,7 @@ export function JobResultPage({
             <MatchDetail
               key={selected.job_id}
               item={selected} job={jobs[selected.job_id]}
-              taskId={taskId} resumeId={resumeId}
+              taskId={retryTaskIds[selected.job_id] ?? taskId} resumeId={resumeId}
               embedding={task?.embedding_status}
               tab={tab} onTabChange={next => { setSelectedId(selected.job_id); setTab(next); }}
               tips={tips[selected.job_id]}
