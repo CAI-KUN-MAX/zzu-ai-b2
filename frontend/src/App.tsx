@@ -1,476 +1,250 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { IS_MOCK_MODE } from "./api/http";
-import { useAuth } from "./lib/useAuth";
-import { loadJobCatalogue } from "./lib/jobCatalogue";
-import { listJobs } from "./api/jobs";
-import { DOCUMENT_ACCEPT, IMAGE_ACCEPT, getIngestTask, uploadResumes, validateFiles } from "./api/resumes";
-import { HistoryPage } from "./components/HistoryPage";
+import { HistoryPage as ServerHistory } from "./components/ServerHistory";
 import { GrowthPage } from "./components/GrowthPage";
-import type { HistoryEntry } from "./api/history";
-import { JobCarousel } from "./components/JobCarousel";
-import { JobJdDialog } from "./components/JobJdDialog";
-import { JobMatchPage, type JobMatchDraft } from "./components/JobMatchPage";
-import { JobResultPage } from "./components/JobResultPage";
-import { OfferMark } from "./components/icons";
-import { useTask } from "./lib/useTask";
+import { useEffect, useState } from "react";
+import { createJobRecommendation } from "./api/jobs";
+import { useAuth } from "./lib/useAuth";
+import { useJobWorkspace } from "./lib/useJobWorkspace";
 import {
-  type StoredJobMatch,
-  loadDraft,
-  loadLastMatch,
-  loadLastResume,
+  clearHistory,
+  getStorageScope,
+  loadHistory,
+  rememberMatch,
+  type MatchRecord,
   type StoredResume,
-  saveDraft,
-  saveLastMatch,
-  saveLastResume,
 } from "./lib/jobMatchStorage";
-import type { IngestTask, Job, ResumeStatus } from "./types";
+import { Navigation, type Route } from "./components/Navigation";
+import { HomePage } from "./components/HomePage";
+import { JobMatchPage } from "./components/JobMatchPage";
+import { JobResultPage } from "./components/JobResultPage";
+import { HistoryPage } from "./components/HistoryPage";
+import { AuthDialog } from "./components/AuthDialog";
+import { Button, Dialog, EmptyState, Skeleton, ToastProvider, useToast } from "./components/ui";
 
-/**
- * 主导航收敛为「岗位匹配」一条链路：上传简历 → 选岗位 → 排序结果 → 详情（诊断 + 面试）。
- * 文本诊断与简历筛选的页面文件仍在仓库里，只是不再作为主导航入口。
- */
-type MatchRecord = Omit<StoredJobMatch, "version">;
-type View = { name: "home" } | { name: "job" } | { name: "records" } | { name: "growth"; interviewId?: string } | ({ name: "jobResult" } & MatchRecord);
-
-/** 结果页挂在 #result 上：刷新能恢复，手机返回手势能回到选岗页 */
-const RESULT_HASH = "#result";
-
-function initialView(last: MatchRecord | null): View {
-  if (window.location.hash === RESULT_HASH && last) return { name: "jobResult", ...last };
-  return { name: "home" };
-}
-
-/** 随机展示岗位，并优先让不同企业露面。 */
-function previewJobs(jobs: Job[], limit: number) {
-  const shuffled = [...jobs];
-  for (let i = shuffled.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-  }
-  const seen = new Set<string>();
-  const first: Job[] = [];
-  const rest: Job[] = [];
-  shuffled.forEach((job) => {
-    if (seen.has(job.company)) {
-      rest.push(job);
-    } else {
-      seen.add(job.company);
-      first.push(job);
-    }
-  });
-  return [...first, ...rest].slice(0, limit);
-}
-
-function clearHash() {
-  if (window.location.hash) {
-    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+function currentRoute(): Route {
+  switch (location.hash) {
+    case "#result":
+      return "result";
+    case "#jobs":
+      return "jobs";
+    case "#growth": return IS_MOCK_MODE ? "records" : "growth";
+    case "#records":
+      return "records";
+    default:
+      return "home";
   }
 }
 
 export default function App() {
   const auth = useAuth();
-  const [lastMatch, setLastMatch] = useState<MatchRecord | null>(null);
-  const [view, setView] = useState<View>({ name: "home" });
-  const [interviewOpen, setInterviewOpen] = useState(false);
-  // 从侧栏或浏览器后退离开结果页，面试也算结束；回来时先看到结果
-  useEffect(() => {
-    if (view.name !== "jobResult") setInterviewOpen(false);
-  }, [view.name]);
-  const [homeJobs, setHomeJobs] = useState<Job[]>([]);
-  const [recentResume, setRecentResume] = useState<StoredResume | null>(null);
-  const uploadInputRef = useRef<HTMLInputElement>(null);
-  const [homeUploading, setHomeUploading] = useState(false);
-  const [homeUploadError, setHomeUploadError] = useState<string | null>(null);
-  const [homeUploadTask, setHomeUploadTask] = useState<string | null>(null);
-  const { data: homeIngest, error: homePollError, polling: homePolling, retry: retryHomeIngest } = useTask<IngestTask>(getIngestTask, homeUploadTask);
-  const [homeTotal, setHomeTotal] = useState<number | null>(null);
-  const [homeCategories, setHomeCategories] = useState<number | null>(null);
-  const [homeCatalogueStatus, setHomeCatalogueStatus] = useState<"loading" | "error" | "ready">("loading");
-  const [homeJdJob, setHomeJdJob] = useState<Job | null>(null);
-  // 草稿只在切页时读一次，用 ref 存避免每次勾选都让 App 重渲染
-  const draftRef = useRef<JobMatchDraft>({ resumeTaskId: null, selected: [], files: [] });
-  // hashchange 回调里要读最新的可恢复记录，不能依赖闭包里的初始值
-  const lastMatchRef = useRef<MatchRecord | null>(lastMatch);
-  lastMatchRef.current = lastMatch;
+  if (auth.status === "loading")
+    return (
+      <div className="container-page page-heading" role="status" aria-label="正在确认身份">
+        <Skeleton style={{ height: 56 }} />
+        <Skeleton style={{ height: 280, marginTop: 32 }} />
+      </div>
+    );
+  if (auth.status === "error")
+    return (
+      <EmptyState title="暂时无法确认身份" description={auth.error}>
+        <Button onClick={auth.refresh}>重新连接</Button>
+      </EmptyState>
+    );
+  return (
+    <ToastProvider>
+      <Workspace key={auth.user?.id ?? "guest"} auth={auth} />
+    </ToastProvider>
+  );
+}
 
-  // 等登录态确认并切换 storageScope 后再读取对应用户的本地缓存，避免已登录用户刷新串读游客记录
-  useEffect(() => {
-    if (auth.status !== "authenticated" && auth.status !== "anonymous") return;
-    const scopedMatch = loadLastMatch();
-    const scopedResume = loadLastResume();
-    const scopedDraft = loadDraft();
-    setLastMatch(scopedMatch);
-    setRecentResume(scopedResume);
-    draftRef.current = { ...scopedDraft, files: [] };
-    setView((current) => {
-      if (current.name === "home" && window.location.hash === RESULT_HASH && scopedMatch) {
-        return initialView(scopedMatch);
-      }
-      if (current.name === "jobResult" && (!scopedMatch || current.taskId !== scopedMatch.taskId)) {
-        return scopedMatch ? initialView(scopedMatch) : { name: "home" };
-      }
-      return current;
-    });
-  }, [auth.status, auth.user?.username]);
+function Workspace({ auth }: { auth: ReturnType<typeof useAuth> }) {
+  const workspace = useJobWorkspace();
+  const scope = getStorageScope();
+  const [records, setRecords] = useState(loadHistory);
+  const [route, setRoute] = useState(currentRoute);
+  const [task, setTask] = useState<string | undefined>(() => history.state?.task);
+  const [dialog, setDialog] = useState<"login" | "logout" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [interview, setInterview] = useState(false);
+  const notify = useToast();
+  const lastMatch = records[0] ?? null;
+  const match = task ? records.find((item) => item.taskId === task) : lastMatch;
 
   useEffect(() => {
-    if (!homeUploadTask || homeIngest?.status !== "succeeded") return;
-    const resume = homeIngest.items[0];
-    if (!resume || (resume.status !== "ready" && resume.status !== "need_review")) {
-      setHomeUploadError(resume?.error?.message || "简历解析未完成，请检查文件后重试");
-      return;
+    function sync() {
+      setRoute(currentRoute());
+      setTask(history.state?.task);
     }
-    const saved: StoredResume = { resumeId: resume.resume_id, name: resume.name, status: resume.status, savedAt: Date.now() };
-    saveLastResume(saved);
-    setRecentResume(saved);
-    draftRef.current = { ...draftRef.current, resumeTaskId: homeUploadTask, files: [] };
-    saveDraft({ resumeTaskId: homeUploadTask, selected: draftRef.current.selected });
-  }, [homeIngest, homeUploadTask]);
-
-  async function handleHomeFile(file: File | undefined) {
-    if (!file || homeUploading || homePolling) return;
-    const validation = validateFiles([file]);
-    setHomeUploadError(validation.errors[0] ?? null);
-    if (!validation.ok.length) return;
-    setHomeUploadTask(null);
-    setHomeUploading(true);
-    try {
-      const { task_id } = await uploadResumes(validation.ok);
-      setHomeUploadTask(task_id);
-    } catch (err) {
-      setHomeUploadError(err instanceof Error ? err.message : "上传失败，请重试");
-    } finally {
-      setHomeUploading(false);
-    }
-  }
-
-  // 切换页面时回到顶部
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [view.name]);
-
-  useEffect(() => {
-    let cancelled = false;
-    setHomeCatalogueStatus("loading");
-    // 总量与分类覆盖取自完整目录，速览仍优先展示开放岗位。
-    loadJobCatalogue(listJobs).then((data) => {
-      if (cancelled) return;
-      setHomeJobs(data.items.filter((job) => job.application_status === "open"));
-      setHomeTotal(data.total);
-      setHomeCategories(new Set(data.items.map((job) => job.category)).size);
-      setHomeCatalogueStatus("ready");
-    }).catch(() => {
-      if (!cancelled) {
-        setHomeJobs([]);
-        setHomeTotal(null);
-        setHomeCategories(null);
-        setHomeCatalogueStatus("error");
-      }
-    });
-    return () => { cancelled = true; };
-  }, []);
-
-  // 从选岗页传完简历回到首页，要能立刻看到最新那份
-  useEffect(() => {
-    if (view.name === "home") setRecentResume(loadLastResume());
-  }, [view.name]);
-
-  const previewList = useMemo(() => previewJobs(homeJobs, 12), [homeJobs]);
-  const [jobsExpanded, setJobsExpanded] = useState(false);
-
-  // 刷新时带着 #result 但已没有可恢复的记录，去掉这个无效 hash
-  useEffect(() => {
-    if (view.name !== "jobResult" && window.location.hash === RESULT_HASH) clearHash();
-    // 只在首次挂载时检查
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  /**
-   * 浏览器前进/后退（含手机返回手势）。
-   * 之前只处理了「离开 #result」，所以 Back 再 Forward 时 URL 回到 #result
-   * 但页面还停在选岗页 —— 这里两个方向都要处理。
-   */
-  useEffect(() => {
-    const onHashChange = () => {
-      if (window.location.hash === RESULT_HASH) {
-        const match = lastMatchRef.current;
-        if (match) {
-          setView({ name: "jobResult", ...match });
-        } else {
-          // 没有可信记录就不进结果页，顺手清掉 hash，避免停在空页
-          clearHash();
-          setView({ name: "job" });
-        }
-        return;
-      }
-      setView({ name: "home" });
-    };
-
-    window.addEventListener("hashchange", onHashChange);
-    window.addEventListener("popstate", onHashChange);
+    window.addEventListener("popstate", sync);
+    window.addEventListener("hashchange", sync);
     return () => {
-      window.removeEventListener("hashchange", onHashChange);
-      window.removeEventListener("popstate", onHashChange);
+      window.removeEventListener("popstate", sync);
+      window.removeEventListener("hashchange", sync);
     };
   }, []);
+  useEffect(() => {
+    setInterview(false);
+    window.scrollTo(0, 0);
+    document.getElementById("main-content")?.focus({ preventScroll: true });
+  }, [route, task]);
 
-  const handleDraftChange = useCallback((draft: JobMatchDraft) => {
-    draftRef.current = draft;
-    saveDraft({ resumeTaskId: draft.resumeTaskId, selected: draft.selected });
-  }, []);
-
-  /** 首页岗位详情里勾选：写进选岗草稿，到选岗页时已经是选中状态 */
-  function toggleHomeJob(jobId: string) {
-    const { selected } = draftRef.current;
-    handleDraftChange({
-      ...draftRef.current,
-      selected: selected.includes(jobId) ? selected.filter((id) => id !== jobId) : [...selected, jobId],
-    });
+  function navigate(next: Route, id = next === "result" ? lastMatch?.taskId : undefined) {
+    if (next === route && task === id) return;
+    history.pushState(
+      { task: id },
+      "",
+      location.pathname + location.search + (next === "home" ? "" : "#" + next),
+    );
+    setRoute(next);
+    setTask(id);
   }
-
-  function openResult(match: MatchRecord) {
-    setInterviewOpen(false);
-    setLastMatch(match);
-    lastMatchRef.current = match;
-    saveLastMatch(match);
-    setView({ name: "jobResult", ...match });
-    if (window.location.hash !== RESULT_HASH) window.location.hash = RESULT_HASH;
+  function open(record: MatchRecord) {
+    // Ignore late replies from a previous account or an abandoned page.
+    if (scope !== getStorageScope() || currentRoute() !== route) return;
+    if (!record.taskId) throw new Error("未收到匹配任务，请重试。");
+    setRecords(rememberMatch(record, records));
+    navigate("result", record.taskId);
   }
-
-  function handleStartJobMatch(
-    taskId: string,
-    resumeId: string,
-    resumeName: string,
-    resumeStatus: ResumeStatus,
-    jobIndex: Record<string, Job>,
-    jobIds: string[]
-  ) {
-    const picked = Object.fromEntries(
-      jobIds.filter((id) => jobIndex[id]).map((id) => [id, jobIndex[id]])
-    ) as Record<string, Job>;
-    openResult({
-      taskId,
-      resumeId,
-      resumeName,
-      resumeStatus,
-      jobIds,
-      jobIndex: picked,
+  async function recommend(resume: StoredResume) {
+    const { task_id } = await createJobRecommendation(resume.resumeId);
+    open({
+      taskId: task_id,
+      resumeId: resume.resumeId,
+      resumeName: resume.name,
+      resumeStatus: resume.status ?? "need_review",
+      jobIndex: {},
+      jobIds: [],
+      mode: "recommend",
       savedAt: Date.now(),
     });
   }
-
-  /**
-   * 一键进入选岗页，由该页发起并展示后端推荐进度。
-   * 分数、排序、匹配理由全部来自后端，前端不生成任何分数。
-   */
-  function handleRecommend() {
-    clearHash();
-    setView({ name: "job" });
+  async function logout() {
+    setBusy(true);
+    try {
+      await auth.logout();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "退出失败，请重试");
+    } finally {
+      setBusy(false);
+    }
   }
-
-  function useHistoryResume(entry: HistoryEntry) {
-    if (!entry.ingest_task_id || !entry.resume_id || !entry.resume_name ||
-        (entry.resume_status !== "ready" && entry.resume_status !== "need_review")) return;
-    handleDraftChange({ ...draftRef.current, resumeTaskId: entry.ingest_task_id, files: [] });
-    const saved: StoredResume = { resumeId: entry.resume_id, name: entry.resume_name,
-      status: entry.resume_status, savedAt: Date.now() };
-    saveLastResume(saved);
-    setRecentResume(saved);
-    clearHash();
-    setView({ name: "job" });
-  }
-
-  function handleReset() {
-    clearHash();
-    setView({ name: "job" });
-  }
-
+  const onHome = () => navigate("home");
+  const onBrowse = () => navigate("jobs");
+  const shared = { workspace, lastMatch, onOpenLastMatch: () => navigate("result") };
   return (
-    <div className="offer-page">
-      <div className="offer-shell">
-        <aside className="offer-sidebar">
-          <button className="offer-brand" type="button" onClick={() => { clearHash(); setView({ name: "home" }); }} aria-label="Offer 首页">
-            <span className="offer-logo"><OfferMark /></span><span>Offer<small>你的求职搭子</small></span>
-          </button>
-          <nav className="offer-nav" aria-label="主导航">
-            <button className={view.name === "home" ? "active" : ""} onClick={() => { clearHash(); setView({ name: "home" }); }}><span>⌂</span>首页</button>
-            <button className={view.name === "job" ? "active" : ""} onClick={() => { clearHash(); setView({ name: "job" }); }}><span>▦</span>选择岗位</button>
-            <button className={view.name === "jobResult" && !interviewOpen ? "active" : ""} onClick={() => lastMatch && openResult(lastMatch)} disabled={!lastMatch}><span>◉</span>匹配结果</button>
-            <button className={view.name === "jobResult" && interviewOpen ? "active" : ""} onClick={() => lastMatch && !(view.name === "jobResult" && interviewOpen) && openResult(lastMatch)} disabled={!lastMatch} title={lastMatch ? "先选择结果中的岗位开始面试" : "完成匹配后开始面试"}><span>♬</span>模拟面试</button>
-            <button className={view.name === "records" ? "active" : ""} onClick={() => { clearHash(); setView({ name: "records" }); }}><span>▤</span>记录</button>
-            <button className={view.name === "growth" ? "active" : ""} onClick={() => { clearHash(); setView({ name: "growth" }); }}><span>◇</span>成长中心</button>
-          </nav>
-          <div className="offer-sidebar-note">
-            历史记录保存在当前浏览器中，清除 Cookie 后可能无法找回。
-          </div>
-        </aside>
-        <div className="offer-content">
-          <header className="offer-topbar">
-            <span>简历与岗位匹配</span>
-            <span className="topbar-account">
-              {IS_MOCK_MODE ? <span className="topbar-hint">演示数据</span> : null}
-            </span>
-          </header>
-          {view.name === "home" ? (
-            <main className="offer-dashboard">
-              <section className="dashboard-panel dashboard-main">
-                <span className="offer-eyebrow">YOUR CAREER, YOUR WAY</span>
-                <h1>今天想投什么岗位？</h1>
-
-                <div className="dashboard-resume">
-                  <span className="picker-logo">▤</span>
-                  <span>
-                    <strong>{recentResume?.name || "先上传一份简历"}</strong>
-                    <small>
-                      {recentResume
-                        ? "已解析，可以直接让我按经历推荐岗位"
-                        : "支持 PDF、DOCX、PNG 和 JPG"}
-                    </small>
-                  </span>
-                  <button type="button" disabled={homeUploading || homePolling} onClick={() => uploadInputRef.current?.click()}>
-                    {recentResume ? "换一份" : "去上传"} →
-                  </button>
-                  <input ref={uploadInputRef} type="file" hidden accept={`${DOCUMENT_ACCEPT},${IMAGE_ACCEPT}`} onChange={(event) => { void handleHomeFile(event.target.files?.[0]); event.target.value = ""; }} />
-                </div>
-                {homeUploading || homePolling ? <p className="dashboard-hint" role="status">正在上传并解析简历，请稍候…</p> : null}
-                {homeUploadError || homePollError ? <p className="dashboard-error" role="alert">{homeUploadError || homePollError}{homePollError && homeUploadTask ? <button type="button" onClick={retryHomeIngest}>重新获取</button> : null}</p> : null}
-
-                {/* 主操作：一键推荐，不需要先选岗位 */}
-                <button
-                  type="button"
-                  className="offer-primary dashboard-cta"
-                  onClick={handleRecommend}
-                  disabled={homeUploading || homePolling}
-                >
-                  一键推荐岗位
-                  <span>→</span>
-                </button>
-
-                {!recentResume ? (
-                  <p className="dashboard-hint">上传简历后会自动推荐，也可以先进入页面挑选岗位。</p>
-                ) : null}
-
-                {lastMatch ? (
-                  <button className="dashboard-last" onClick={() => openResult(lastMatch)}>
-                    上次{lastMatch.mode === "recommend" ? "推荐" : `匹配 · ${lastMatch.jobIds.length} 个岗位`}
-                    <span>查看结果 →</span>
-                  </button>
-                ) : null}
-
-                <div className="dashboard-stats">
-                  <span>
-                    {homeCatalogueStatus === "loading" ? (
-                      "岗位库正在加载…"
-                    ) : homeCatalogueStatus === "error" ? (
-                      "岗位目录暂时不可用，请刷新重试"
-                    ) : (
-                      <>岗位库共 <b>{homeTotal ?? "—"}</b> 个岗位，覆盖 <b>{homeCategories ?? "—"}</b> 类专业</>
-                    )}
-                  </span>
-                </div>
-              </section>
-
-              <section className="dashboard-panel dashboard-wide" aria-label="岗位速览">
-                <div className="dashboard-heading">
-                  <h2>岗位速览</h2>
-                  <div className="dashboard-heading-actions">
-                    {previewList.length > 6 ? (
-                      <button className="dashboard-link" onClick={() => setJobsExpanded((value) => !value)}>
-                        {jobsExpanded ? "收起" : `展开全部 ${previewList.length} 个`}
-                      </button>
-                    ) : null}
-                    <button className="dashboard-link" onClick={() => setView({ name: "job" })}>
-                      查看全部 →
-                    </button>
-                  </div>
-                </div>
-                {homeCatalogueStatus === "loading" ? (
-                  <p className="dashboard-copy" aria-busy="true">正在加载岗位速览…</p>
-                ) : homeCatalogueStatus === "error" ? (
-                  <p className="dashboard-copy">岗位目录暂时不可用，请稍后刷新重试。</p>
-                ) : homeJobs.length ? (
-                  <JobCarousel
-                    jobs={jobsExpanded ? previewList : previewList.slice(0, 6)}
-                    selectedIds={draftRef.current.selected}
-                    onOpen={setHomeJdJob}
-                  />
-                ) : (
-                  <p className="dashboard-copy">当前暂无可展示的开放岗位。</p>
-                )}
-              </section>
-
-              <section className="dashboard-panel dashboard-practice" aria-label="今日练习">
-                <div>
-                  <h2>今日练习</h2>
-                  <p className="dashboard-copy">
-                    {lastMatch
-                      ? "针对上次选中的岗位继续练习五轮模拟面试。"
-                      : "先完成岗位匹配，再针对选中的岗位进行五轮练习。"}
-                  </p>
-                </div>
-                <button
-                  className="dashboard-link"
-                  onClick={() => (lastMatch ? openResult(lastMatch) : setView({ name: "job" }))}
-                >
-                  {lastMatch ? "继续练习 →" : "去选择岗位 →"}
-                </button>
-              </section>
-              <section className="dashboard-panel dashboard-practice"><div><h2>个人成长中心</h2><p className="dashboard-copy">查看面试复盘、成长趋势与专项练习。</p></div><button className="dashboard-link" onClick={() => setView({ name: "growth" })}>查看成长 →</button></section>
-            </main>
-          ) : view.name === "records" ? (
-            <HistoryPage authenticated={auth.status === "authenticated"} onOpenMatch={openResult} onUseResume={useHistoryResume} onOpenGrowth={id => setView({ name: "growth", interviewId: id })} />
-          ) : view.name === "growth" ? (
-            <GrowthPage key={`${auth.status}:${auth.user?.username ?? "guest"}:${view.interviewId ?? ""}`} initialId={view.interviewId} />
-          ) : view.name === "job" ? (
+    <>
+      <div hidden={interview} className="contents">
+        <Navigation
+          current={route}
+          navigate={navigate}
+          auth={auth}
+          onLogin={() => setDialog("login")}
+          onLogout={() => {
+            setError("");
+            setDialog("logout");
+          }}
+        />
+      </div>
+      <main id="main-content" tabIndex={-1} key={route} className={interview ? "is-immersive" : "fade-in"}>
+        {route === "home" && <HomePage {...shared} onBrowse={onBrowse} onRecommend={recommend} />}
+        {route === "jobs" && (
           <JobMatchPage
-            onStartMatch={handleStartJobMatch}
-            draft={draftRef.current}
-            onDraftChange={handleDraftChange}
-            lastMatch={
-              lastMatch
-                ? {
-                    resumeName: lastMatch.resumeName,
-                    jobCount: lastMatch.jobIds.length,
-                    savedAt: lastMatch.savedAt,
-                  }
-                : null
+            {...shared}
+            onStartMatch={(taskId, resumeId, resumeName, resumeStatus, index, jobIds) =>
+              open({
+                taskId,
+                resumeId,
+                resumeName,
+                resumeStatus,
+                jobIds,
+                jobIndex: Object.fromEntries(jobIds.map((id) => [id, index[id]])),
+                savedAt: Date.now(),
+                mode: "manual",
+              })
             }
-            onOpenLastMatch={() => lastMatch && openResult(lastMatch)}
-          />
-        ) : (
-          <JobResultPage
-            // 重新发起后换了任务，整页重置（详情、计时等不能沿用旧任务）
-            key={view.taskId}
-            taskId={view.taskId}
-            resumeId={view.resumeId}
-            resumeName={view.resumeName}
-            resumeStatus={view.resumeStatus}
-            jobIndex={view.jobIndex}
-            jobIds={view.jobIds}
-            mode={view.mode}
-            onReset={handleReset}
-            onRestart={(taskId) => openResult({ ...view, taskId, savedAt: Date.now() })}
-            interviewOpen={interviewOpen}
-            onInterviewOpenChange={setInterviewOpen}
-            onOpenGrowth={id => setView({ name: "growth", interviewId: id })}
           />
         )}
-        </div>
-        {homeJdJob ? (
-          <JobJdDialog
-            job={homeJdJob}
-            selected={draftRef.current.selected.includes(homeJdJob.job_id)}
-            onToggle={() => toggleHomeJob(homeJdJob.job_id)}
-            onClose={() => setHomeJdJob(null)}
+        {route === "growth" && <GrowthPage key={task} initialId={task} />}
+        {route === "records" && !IS_MOCK_MODE && (
+          <div className="container-page">
+            <Button variant="secondary" onClick={() => navigate("growth")}>我的成长中心</Button>
+            <ServerHistory authenticated={!!auth.user} onOpenMatch={open}
+              onOpenGrowth={id => navigate("growth", id)}
+              onUseResume={entry => {
+                if (!entry.ingest_task_id || workspace.upload.uploading) return;
+                workspace.upload.restore(entry.ingest_task_id);
+                onBrowse();
+              }} />
+          </div>
+        )}
+        {route === "records" && IS_MOCK_MODE && (
+          <HistoryPage
+            records={records}
+            resume={workspace.resume}
+            onHome={onHome}
+            onBrowse={onBrowse}
+            onOpen={(record) => navigate("result", record.taskId)}
+            onClear={() => {
+              clearHistory();
+              setRecords([]);
+              notify("已清空匹配记录");
+            }}
           />
-        ) : null}
-        <div className="offer-mobile-nav" aria-label="移动导航">
-          <button onClick={() => { clearHash(); setView({ name: "home" }); }}>⌂<small>首页</small></button>
-          <button onClick={() => { clearHash(); setView({ name: "job" }); }}>▦<small>选岗</small></button>
-          <button onClick={() => lastMatch && openResult(lastMatch)} disabled={!lastMatch}>◉<small>结果</small></button>
-          <button onClick={() => { clearHash(); setView({ name: "records" }); }}>▤<small>记录</small></button>
-        </div>
-      </div>
-    </div>
+        )}
+        {route === "result" &&
+          (match ? (
+            <JobResultPage
+              key={match.taskId}
+              {...match}
+              onOpenGrowth={id => navigate("growth", id)}
+              interviewOpen={interview}
+              onInterviewOpenChange={setInterview}
+              onReset={onBrowse}
+              onRestart={(taskId) => open({ ...match, taskId, savedAt: Date.now() })}
+            />
+          ) : (
+            <EmptyState title="暂无匹配结果" description="上传简历获取推荐，或先选择感兴趣的岗位。">
+              <Button onClick={workspace.resume ? onBrowse : onHome}>
+                {workspace.resume ? "选择岗位" : "去上传简历"}
+              </Button>
+            </EmptyState>
+          ))}
+      </main>
+      {dialog === "login" &&
+        (auth.unavailable ? (
+          <Dialog title="账号服务暂未开放" onClose={() => setDialog(null)}>
+            可以继续以游客身份使用。
+          </Dialog>
+        ) : (
+          <AuthDialog
+            onLogin={auth.login}
+            onRegister={auth.register}
+            onClose={() => setDialog(null)}
+            onSuccess={() => notify("已切换到个人空间")}
+          />
+        ))}
+      {dialog === "logout" && (
+        <Dialog
+          title="退出登录？"
+          size="sm"
+          busy={busy}
+          onClose={() => setDialog(null)}
+          footer={
+            <>
+              <Button variant="secondary" disabled={busy} onClick={() => setDialog(null)}>
+                取消
+              </Button>
+              <Button variant="danger" loading={busy} onClick={logout}>
+                确认退出
+              </Button>
+            </>
+          }
+        >
+          退出后将回到游客空间。再次登录此账号可查看本机保留的记录。
+          {error && <p role="alert">{error}</p>}
+        </Dialog>
+      )}
+    </>
   );
 }

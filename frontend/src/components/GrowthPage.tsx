@@ -77,7 +77,7 @@ export function GrowthPage({ initialId }: { initialId?: string }) {
   const weaknesses = keys.filter(key => timeline.length >= 2 && timeline.slice(-2).every(item => item.report.dimensions[key].score !== null && (item.report.dimensions[key].score ?? 100) < 70));
   const improved = comparison?.comparable ? keys.filter(key => { const a = comparison.first.dimensions[key].score; const b = comparison.second.dimensions[key].score; return a !== null && b !== null && a < 70 && b >= 70; }) : [];
   const unresolved = comparison?.comparable ? keys.filter(key => { const a = comparison.first.dimensions[key].score; const b = comparison.second.dimensions[key].score; return a !== null && b !== null && a < 70 && b < 70; }) : [];
-  return <main className="offer-dashboard"><section className="dashboard-panel dashboard-wide space-y-5">
+  return <div className="container-page activity-panel"><section className="dashboard-panel dashboard-wide space-y-5">
     <div><h1 className="text-xl font-semibold">我的成长中心</h1><p className="picker-hint">基于真实面试记录，关注每一次进步。</p></div>
     {error ? <p role="alert" className="text-sm text-rose-700">{error}</p> : null}
     <div className="grid gap-3 sm:grid-cols-3"><p>已完成面试 <strong>{overview?.interview_count ?? "—"}</strong></p><p>深度报告 <strong>{overview?.reports.length ?? "—"}</strong></p><p>专项练习 <strong>{practices.length}</strong></p></div>
@@ -105,5 +105,5 @@ export function GrowthPage({ initialId }: { initialId?: string }) {
         <details><summary>练习记录（{practices.length}）</summary>{practices.map(item => <div key={item.id} className="mt-2 text-sm"><strong>{item.question}</strong><p>{new Date(item.created_at).toLocaleString()}</p><p>{item.answer}</p><p>{item.feedback?.feedback}</p>{item.feedback?.improvements.map((text, i) => <p key={i}>{text}</p>)}</div>)}</details>
       </section>
     </> : null}
-  </section></main>;
+  </section></div>;
 }

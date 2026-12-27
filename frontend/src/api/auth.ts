@@ -1,13 +1,21 @@
-import { ApiError, request } from "./http";
+import { ApiError, IS_MOCK_MODE, request } from "./http";
 
-/**
- * 登录相关接口。后端尚未实现时这些请求会返回 404/501，
- * 这里不做任何 mock，让页面如实提示"服务暂未开放"。
- */
+// Offline identities are only for exercising the UI. No password leaves the form or is persisted.
+const MOCK_USER_KEY = "offer.demo.user";
+function demoUser(username: string) {
+  return { username, id: `demo-${username}` };
+}
 
 export interface AuthUser {
   id: string;
   username: string;
+}
+
+function parseUser(value: unknown): AuthUser | null {
+  if (!value || typeof value !== "object") return null;
+  const user = value as Partial<AuthUser>;
+  return typeof user.id === "string" && user.id && typeof user.username === "string" && user.username
+    ? { id: user.id, username: user.username } : null;
 }
 
 /** 用户名：4–20 位英文字母、数字或下划线，提交前按小写处理 */
@@ -19,35 +27,39 @@ export function normalizeUsername(raw: string): string {
   return raw.trim().toLowerCase();
 }
 
-/** 后端返回 {"authenticated": bool, "user": {...} | null}，user 里的 username 才是真名 */
-function pickUser(payload: { user?: { id?: unknown; username?: unknown } | null; authenticated?: boolean } | null): AuthUser | null {
-  const username = payload?.user && typeof payload.user.username === "string" ? payload.user.username.trim() : "";
-  const id = payload?.user && typeof payload.user.id === "string" ? payload.user.id.trim() : "";
-  return username && id ? { id, username } : null;
-}
-
-/**
- * 返回 null 表示确实未登录；网络或服务异常一律抛出，交给页面重试。
- * 顺带：这一发 GET 会让后端下发 CSRF cookie，后续写请求才有令牌可用。
- */
+/** 返回 null 表示确实未登录；网络或服务异常一律抛出，交给页面重试 */
 export async function fetchMe(): Promise<AuthUser | null> {
-  const data = await request<{ authenticated?: boolean; user?: { id?: unknown; username?: unknown } | null }>(
-    "/api/auth/me",
-    { method: "GET" }
-  );
-  if (data.authenticated === false && data.user === null) return null;
-  const user = pickUser(data);
-  if (data.authenticated !== true || !user) throw new ApiError("登录服务返回的数据不完整", "AUTH_BAD_RESPONSE");
-  return user;
+  if (IS_MOCK_MODE) {
+    try {
+      const name = sessionStorage.getItem(MOCK_USER_KEY);
+      return name && USERNAME_PATTERN.test(name) ? demoUser(name) : null;
+    } catch { return null; }
+  }
+  try {
+    const data = await request<{ authenticated: boolean; user: unknown }>("/api/auth/me", { method: "GET" });
+    if (data.authenticated === false && data.user === null) return null;
+    const user = parseUser(data.user);
+    if (data.authenticated === true && user) return user;
+    throw new ApiError("身份服务返回的数据不完整", "AUTH_BAD_RESPONSE");
+  } catch (err) {
+    // 401/403 才是"没登录"，其他错误不能当成未登录
+    if (err instanceof ApiError && (err.status === 401 || err.status === 403)) return null;
+    throw err;
+  }
 }
 
 async function postAuth(path: string, payload: Record<string, unknown>): Promise<AuthUser> {
-  const data = await request<{ user?: { id?: unknown; username?: unknown } | null }>(path, {
+  if (IS_MOCK_MODE) {
+    const username = String(payload.username);
+    sessionStorage.setItem(MOCK_USER_KEY, username);
+    return demoUser(username);
+  }
+  const data = await request<{ user: unknown }>(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  const user = pickUser(data);
+  const user = parseUser(data.user);
   if (!user) {
     throw new ApiError("登录服务返回的数据不完整", "AUTH_BAD_RESPONSE");
   }
@@ -63,5 +75,6 @@ export function register(username: string, password: string): Promise<AuthUser> 
 }
 
 export async function logout(): Promise<void> {
+  if (IS_MOCK_MODE) return sessionStorage.removeItem(MOCK_USER_KEY);
   await request<unknown>("/api/auth/logout", { method: "POST" });
 }

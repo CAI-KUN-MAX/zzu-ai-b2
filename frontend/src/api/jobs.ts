@@ -7,7 +7,8 @@ import type {
   MatchContext,
 } from "../types";
 import jobsMock from "../mock/jobs.json";
-import { IS_MOCK_MODE, request, wait } from "./http";
+import { mockTasks } from "../lib/mockTasks";
+import { IS_MOCK_MODE, request, wait, toApiError } from "./http";
 
 interface MockScore {
   stage1: number;
@@ -24,11 +25,7 @@ const MOCK_SCORES = jobsMock.scores as Record<string, MockScore>;
 const MOCK_REPORTS = jobsMock.reports as Record<string, DiagnoseResponse>;
 const MOCK_VERSION = jobsMock.catalogue_version as string;
 
-/** mock 下记录每个任务选中的岗位与轮询次数 */
-const mockSelected = new Map<string, string[]>();
-/** mock 下记录任务对应的简历 ID，context 要回传同一个 ID 才通过前端一致性校验 */
-const mockResumeOf = new Map<string, string>();
-const mockPoll = new Map<string, number>();
+const mockMatches = mockTasks<{ ids: string[]; resumeId: string; polls: number }>("matches");
 
 export interface ListJobsParams {
   category?: string;
@@ -100,9 +97,11 @@ function buildMockItem(jobId: string, withReport: boolean): JobMatchItem {
 }
 
 function mockStep(taskId: string): JobMatchTask {
-  const jobIds = mockSelected.get(taskId) ?? [];
-  const times = (mockPoll.get(taskId) ?? 0) + 1;
-  mockPoll.set(taskId, times);
+  const record = mockMatches.get(taskId);
+  if (!record || !Array.isArray(record.ids)) throw toApiError({ detail: "演示任务已失效，请重新匹配。" }, 404);
+  const jobIds = record.ids;
+  const times = record.polls + 1;
+  if (times <= 3) mockMatches.set(taskId, { ...record, polls: times });
 
   const total = jobIds.length;
   if (times === 1) {
@@ -162,9 +161,8 @@ export async function createJobMatch(
   if (IS_MOCK_MODE) {
     await wait(900);
     const taskId = `mock-job-${Date.now()}`;
-    mockSelected.set(taskId, jobIds);
-    mockResumeOf.set(taskId, resumeId);
-    mockPoll.set(taskId, 0);
+    const ids = jobIds;
+    mockMatches.set(taskId, { ids, resumeId, polls: 0 });
     return { task_id: taskId };
   }
 
@@ -180,9 +178,8 @@ export async function createJobRecommendation(resumeId: string, intent?: { categ
   if (IS_MOCK_MODE) {
     await wait(600);
     const taskId = `mock-rec-${Date.now()}`;
-    mockSelected.set(taskId, MOCK_JOBS.filter((job) => (!intent?.category || job.category === intent.category) && (!intent?.city || job.cities.includes(intent.city))).slice(0, 8).map((job) => job.job_id));
-    mockResumeOf.set(taskId, resumeId);
-    mockPoll.set(taskId, 0);
+    const ids = MOCK_JOBS.filter((job) => (!intent?.category || job.category === intent.category) && (!intent?.city || job.cities.includes(intent.city))).slice(0, 8).map((job) => job.job_id);
+    mockMatches.set(taskId, { ids, resumeId, polls: 0 });
     return { task_id: taskId };
   }
   return request<{ task_id: string }>("/api/job-recommendations", {
@@ -207,7 +204,7 @@ export async function retryJobAnalysis(
   jobId: string,
   options?: { useCache?: boolean }
 ): Promise<{ task_id: string }> {
-  if (IS_MOCK_MODE) return createJobMatch(mockResumeOf.get(taskId) ?? "mock-resume", [jobId]);
+  if (IS_MOCK_MODE) return createJobMatch(mockMatches.get(taskId)?.resumeId ?? "mock-resume", [jobId]);
   const query = options?.useCache ? "?use_cache=true" : "";
   return request<{ task_id: string }>(
     `/api/job-matches/${encodeURIComponent(taskId)}/items/${encodeURIComponent(jobId)}/retry${query}`,
@@ -222,6 +219,7 @@ export async function getJobMatchTask(
 ): Promise<JobMatchTask> {
   if (IS_MOCK_MODE) {
     await wait(400);
+    signal?.throwIfAborted();
     return mockStep(taskId);
   }
   return request<JobMatchTask>(`/api/job-matches/${encodeURIComponent(taskId)}`, { signal });
@@ -236,7 +234,9 @@ export async function getMatchContext(
   if (IS_MOCK_MODE) {
     await wait(300);
     const job = MOCK_JOBS.find((item) => item.job_id === jobId);
-    const resumeId = mockResumeOf.get(taskId) ?? "mock-resume";
+    const record = mockMatches.get(taskId);
+    if (!record?.ids.includes(jobId)) throw toApiError({ detail: "该演示岗位上下文已失效。" }, 404);
+    const { resumeId } = record;
     return {
       resume_id: resumeId,
       job_id: jobId,

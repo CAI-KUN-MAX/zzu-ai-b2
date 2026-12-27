@@ -100,7 +100,8 @@ function isValidJob(value: unknown, expectedId: string): value is Job {
     job.job_id === expectedId &&
     isNonEmptyString(job.title) &&
     typeof job.company === "string" &&
-    Array.isArray(job.cities) &&
+    Array.isArray(job.cities) && job.cities.every(city => typeof city === "string") &&
+    Array.isArray(job.majors) && job.majors.every(major => typeof major === "string") &&
     typeof job.jd_text === "string"
   );
 }
@@ -119,7 +120,7 @@ export function parseStoredJobMatch(value: unknown): StoredJobMatch | null {
   if (typeof item.resumeName !== "string") return null;
   if (!RESUME_STATUSES.includes(item.resumeStatus as ResumeStatus)) return null;
   if (!Array.isArray(item.jobIds) || (item.jobIds.length === 0 && item.mode !== "recommend")) return null;
-  if (!item.jobIds.every((id) => isNonEmptyString(id))) return null;
+  if (item.jobIds.length > 50 || !item.jobIds.every((id) => isNonEmptyString(id))) return null;
   if (typeof item.savedAt !== "number" || !Number.isFinite(item.savedAt)) return null;
 
   const savedAt = item.savedAt;
@@ -204,4 +205,32 @@ export function loadLastResume(): StoredResume | null {
 
 export function saveLastResume(value: StoredResume | null) {
   write(RESUME_KEY, value);
+}
+
+const HISTORY_KEY = "zzu.jobMatch.history";
+const HISTORY_LIMIT = 10;
+export type MatchRecord = Omit<StoredJobMatch, "version">;
+
+/** Upgrade the old single-record cache lazily. Apply the same TTL and scope to all entries. */
+export function loadHistory(): MatchRecord[] {
+  const latest = loadLastMatch();
+  const stored = read<unknown>(HISTORY_KEY);
+  const valid = Array.isArray(stored)
+    ? stored.map(parseStoredJobMatch).filter((r): r is StoredJobMatch => !!r)
+    : [];
+  if (latest && !valid.some(item => item.taskId === latest.taskId)) valid.unshift(latest);
+  if (Array.isArray(stored) && stored.length !== valid.length) write(HISTORY_KEY, valid);
+  return valid.sort((a, b) => b.savedAt - a.savedAt).slice(0, HISTORY_LIMIT);
+}
+
+export function rememberMatch(match: MatchRecord, history: MatchRecord[]): MatchRecord[] {
+  const next = [match, ...history.filter(item => item.taskId !== match.taskId)].slice(0, HISTORY_LIMIT);
+  saveLastMatch(match);
+  write(HISTORY_KEY, next.map(item => ({ ...item, version: STORAGE_VERSION })));
+  return next;
+}
+
+export function clearHistory() {
+  write(HISTORY_KEY, null);
+  clearLastMatch();
 }
