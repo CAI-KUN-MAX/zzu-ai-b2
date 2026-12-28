@@ -1,11 +1,12 @@
 import { useMemo, useRef, useState } from "react";
 import { ArrowRight, ChevronRight, History, Sparkles } from "lucide-react";
+import { PREVIEW_SIZE, selectJobPreview } from "../lib/jobPreview";
 import type { StoredJobMatch, StoredResume } from "../lib/jobMatchStorage";
 import type { JobWorkspace } from "../lib/useJobWorkspace";
 import type { Job } from "../types";
 import { FileUploader } from "./FileUploader";
-import { JobCarousel } from "./JobCarousel";
 import { JobJdDialog } from "./JobJdDialog";
+import { JobPreviewGrid } from "./JobPreviewGrid";
 import { ResumeArt } from "./ResumeArt";
 import { Button, Skeleton, useToast } from "./ui";
 import "../styles/home.css";
@@ -18,26 +19,10 @@ interface HomePageProps {
   onOpenLastMatch: () => void;
 }
 
-// 速览只使用开放岗位，按目录顺序优先展示不同公司。它与个性化推荐分开。
-function preview(jobs: Job[]) {
-  const available = jobs.filter((job) => job.application_status === "open");
-  const companies = new Set<string>();
-  const first: Job[] = [];
-  const others: Job[] = [];
-  available.forEach((job) => {
-    (companies.has(job.company) ? others : first).push(job);
-    companies.add(job.company);
-  });
-  return {
-    jobs: [...first, ...others].slice(0, 12),
-    count: available.length,
-    categories: new Set(available.map((job) => job.category)).size,
-  };
-}
-
 function JobPreview({ workspace, onBrowse }: Pick<HomePageProps, "workspace" | "onBrowse">) {
   const { jobs, selected, loading, error, retry, toggleJob, atLimit } = workspace;
-  const available = useMemo(() => preview(jobs), [jobs]);
+  const [shuffleKey, setShuffleKey] = useState(0);
+  const available = useMemo(() => selectJobPreview(jobs), [jobs, shuffleKey]);
   const [detail, setDetail] = useState<Job | null>(null);
   const toast = useToast();
   const chosen = !!detail && selected.includes(detail.job_id);
@@ -49,14 +34,19 @@ function JobPreview({ workspace, onBrowse }: Pick<HomePageProps, "workspace" | "
         {available.count > 0 && (
           <span className="muted num">{available.count} 个开放岗位 · {available.categories} 类专业</span>
         )}
+        {available.jobs.length > 0 && (
+          <Button variant="link" className="preview-shuffle" onClick={() => setShuffleKey((value) => value + 1)}>
+            换一批
+          </Button>
+        )}
         <Button variant="link" onClick={onBrowse}>查看全部 <ChevronRight size={16} /></Button>
       </header>
       {loading ? (
         <div className="preview-loading" aria-busy="true" aria-label="正在加载岗位">
-          {[0, 1, 2].map((key) => <Skeleton key={key} />)}
+          {Array.from({ length: PREVIEW_SIZE }, (_, key) => <Skeleton key={key} />)}
         </div>
       ) : available.jobs.length ? (
-        <JobCarousel jobs={available.jobs} selectedIds={selected} onOpen={setDetail} />
+        <JobPreviewGrid jobs={available.jobs} selectedIds={selected} onOpen={setDetail} />
       ) : (
         <p className="muted">{error || "暂无开放岗位。"} <Button variant="link" onClick={retry}>重新加载</Button></p>
       )}
