@@ -68,8 +68,8 @@
 .jobs-categories button[aria-pressed=true] { background: var(--ink); color: var(--surface); }
 .jobs-categories span { font-size: 13px; }
 .jobs-loading > div, .job-row, .job-choice { display: flex; align-items: center; }
-.jobs-loading > div, .job-choice { gap: 16px; padding: 20px 24px; }
-.jobs-loading > div > span:last-child { flex: 1; display: grid; gap: 10px; }
+.jobs-loading > div, .job-choice { gap: 16px; padding: 16px 24px; min-height: 72px; }
+.jobs-loading > div > span { flex: 1; display: grid; gap: 10px; }
 .job-row:first-child { border-radius: var(--radius) var(--radius) 0 0; }
 .job-row:last-child { border-bottom-left-radius: var(--radius); border-bottom-right-radius: var(--radius); }
 .job-row + .job-row { border-top: 1px solid var(--line); }
@@ -134,7 +134,7 @@
   .jobs-query { grid-column: 1/-1; }
   .jobs-select select { height: 42px; font-size: 16px; }
   .jobs-categories { flex-wrap: nowrap; overflow-x: auto; padding: 4px; margin: 8px -4px; scrollbar-width: none; }
-  .job-choice, .jobs-loading > div { padding: 16px; gap: 12px; }
+  .job-choice, .jobs-loading > div { padding: 14px 16px; gap: 12px; min-height: 64px; }
   .job-choice { padding-right: 0; }
   .job-summary strong { font-size: 15px; }
   .job-summary span { font-size: 13px; }

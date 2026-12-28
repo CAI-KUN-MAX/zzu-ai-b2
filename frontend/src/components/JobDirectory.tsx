@@ -3,10 +3,9 @@ import { Check, ChevronDown, ChevronRight, LoaderCircle, Search, Sparkles } from
 import { useJobRecommendations } from "../lib/useJobRecommendations";
 import type { JobWorkspace } from "../lib/useJobWorkspace";
 import type { Job } from "../types";
-import { cityLabel, JobGlyph } from "./JobGlyph";
+import { cityLabel } from "./JobGlyph";
 import { JobJdDialog } from "./JobJdDialog";
 import { Button, EmptyState, Input, Skeleton } from "./ui";
-import "../styles/job-glyph.css";
 import "../styles/job-directory.css";
 
 const PAGE_SIZE = 12;
@@ -35,7 +34,6 @@ function JobSkeleton() {
     <div className="surface jobs-loading" aria-busy="true" aria-label="正在加载岗位">
       {[0, 1, 2, 3].map((key) => (
         <div key={key}>
-          <Skeleton style={{ width: 48, height: 48, borderRadius: 14 }} />
           <span><Skeleton style={{ width: "70%" }} /><Skeleton /></span>
         </div>
       ))}
@@ -58,7 +56,6 @@ function JobRow({ job, reason, active, disabled, onToggle, onDetail }: {
         onClick={onToggle} aria-label={`${job.title}，${job.company}`}
         aria-describedby={`meta-${job.job_id}`}
       >
-        <JobGlyph job={job} />
         <span className="job-summary">
           <strong>{job.title}</strong>
           <span id={`meta-${job.job_id}`}>

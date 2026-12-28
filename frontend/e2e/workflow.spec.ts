@@ -115,3 +115,29 @@ test("自主选岗、搜索、草稿和历史记录", async ({ page }) => {
   await button(page, "确认清空").click();
   await expect(page.getByRole("heading", { name: "还没有匹配记录" })).toBeVisible();
 });
+
+test("选岗列表以岗位标题开头，首页速览仍保留方向图标", async ({ page }) => {
+  await expect(page.locator(".preview-item .job-glyph").first()).toBeVisible();
+  await button(page, "自主选岗").click();
+  const list = page.locator(".jobs-list");
+  await expect(list.locator(".job-row").first()).toBeVisible();
+  await expect(list.locator(".job-glyph")).toHaveCount(0);
+  await expect(list.locator(".job-summary strong").first()).toBeVisible();
+
+  const job = button(page, "前端开发工程师，字节跳动");
+  await job.click();
+  await expect(job).toHaveAttribute("aria-pressed", "true");
+  await job.click();
+  await expect(job).toHaveAttribute("aria-pressed", "false");
+
+  await page.getByRole("button", { name: "查看 前端开发工程师 的岗位详情" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("前端开发工程师");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+
+  await page.getByRole("button", { name: "计算机 5" }).click();
+  await expect(page.getByText("找到 5 个岗位")).toBeVisible();
+  await expect(list.locator(".job-glyph")).toHaveCount(0);
+});
