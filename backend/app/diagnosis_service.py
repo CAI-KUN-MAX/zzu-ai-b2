@@ -109,7 +109,7 @@ CLAUSE_SEPARATOR = re.compile(r"[，,；;。！？\n]+")
 ALTERNATIVE_SEPARATOR = re.compile(r"(?:或|任一|二选一|\bor\b)", re.IGNORECASE)
 ASCII_STOPWORDS = {"a", "an", "and", "or", "the", "to", "with", "of"}
 # TypeScript 是 JavaScript 的超集；简历明确写 TypeScript 时可视为覆盖 JavaScript 基础要求，反向不成立。
-TERM_IMPLICATIONS = {"javascript": {"typescript"}}
+TERM_IMPLICATIONS = {"javascript": {"typescript"}, "sql": {"mysql", "postgresql", "postgres"}}
 EDUCATION_REQUIREMENT = re.compile(
     r"学历|本科|大专|专科|硕士|研究生|博士|学位|应届|毕业生|院校|证书|认证|"
     r"CET[- ]?[46]|英语\s*[四六46]级|托福|雅思|TOEFL|IELTS",
@@ -187,9 +187,9 @@ def contradicts_resume(gap, resume_text):
 def fallback_summary(report, language):
     """过滤模型误判后同步改写摘要，避免卡片已删除但摘要仍保留矛盾结论。"""
     if language == "en-US":
-        return (f"Based on the resume evidence, the overall match score is {report.overall_score}; "
+        return (f"Based on the resume evidence, the diagnosis score is {report.overall_score}; "
                 f"{len(report.highlights)} strengths and {len(report.gaps)} gaps were identified.")
-    return (f"根据简历中的现有证据，本次综合匹配度为 {report.overall_score} 分；"
+    return (f"根据简历中的现有证据，本次诊断分为 {report.overall_score} 分；"
             f"识别出 {len(report.highlights)} 项亮点和 {len(report.gaps)} 项待补齐内容。")
 
 

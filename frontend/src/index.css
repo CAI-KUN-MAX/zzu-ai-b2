@@ -99,7 +99,7 @@
   [hidden] { display: none !important; }
 }
 body:has(.is-immersive) { --bottom-nav: 0px; --nav-height: 0px; }
-#main-content { padding-bottom: var(--bottom-nav); outline: none; }
+#main-content { padding-bottom: calc(var(--bottom-nav) + 24px); outline: none; }
 .container-page { width: min(var(--content), calc(100% - var(--gutter) * 2)); margin-inline: auto; }
 .page-heading { padding-block: 48px 32px; }
 .page-title { font-size: var(--title); line-height: 1.25; font-weight: 650; letter-spacing: -.035em; }

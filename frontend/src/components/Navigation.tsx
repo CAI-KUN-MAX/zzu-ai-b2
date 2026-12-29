@@ -6,6 +6,8 @@ import {
   CircleUserRound,
   Clock3,
   House,
+  MessagesSquare,
+  Sprout,
   LogOut,
   Monitor,
   Moon,
@@ -22,9 +24,11 @@ const links = [
   { id: "home", title: "首页", icon: House },
   { id: "jobs", title: "选择岗位", icon: BriefcaseBusiness },
   { id: "result", title: "匹配结果", icon: ChartNoAxesColumn },
+  { id: "interview", title: "模拟面试", icon: MessagesSquare },
+  { id: "growth", title: "成长中心", icon: Sprout },
   { id: "records", title: "历史记录", icon: Clock3 },
 ] as const;
-export type Route = (typeof links)[number]["id"] | "growth";
+export type Route = (typeof links)[number]["id"];
 
 const appearances = [
   { id: "light", title: "浅色", icon: Sun },

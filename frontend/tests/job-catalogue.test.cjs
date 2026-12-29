@@ -11,13 +11,15 @@ const api = {};
 vm.runInNewContext(code, { exports: api, Set, Error });
 
 test('locations retain every scope, normalize aliases, and group cities under provinces', () => {
-  const jobs = [{ cities: ['河南', '郑州市', '广东省', '深圳市', '深圳', '全国', '海外', '嘉兴等'] }];
+  const jobs = [{ cities: ['河南', '郑州市', '广东省', '深圳市', '深圳', '全国', '海外', '嘉兴等', '香港特别行政区', '中国香港'] }];
   const groups = api.locationGroups(jobs);
   assert.deepEqual(Array.from(groups.find(g => g.label === '河南').options, x => x.value), ['河南', '郑州']);
   assert.deepEqual(Array.from(groups.find(g => g.label === '广东').options, x => x.value), ['广东', '深圳']);
   assert.equal(groups[0].label, '全国范围');
-  assert.equal(groups.flatMap(g => g.options).length, 7);
-  assert.deepEqual(Array.from(api.jobCities({cities:['全国项目（以上海、北京等城市为主）','深圳、广州']})), ['全国项目（以上海、北京等城市为主）','深圳','广州']);
+  assert.ok(groups.find(g => g.label === '香港').options.some(x => x.value === '香港'));
+  assert.equal(api.normalizeCity('嘉兴等'), '嘉兴');
+  assert.equal(api.normalizeCity('北京市'), '北京');
+  assert.deepEqual(Array.from(api.jobCities({cities:['全国项目（以上海、北京等城市为主）','深圳、广州']})), ['全国','深圳','广州']);
   assert.equal(api.filterJobCatalogue([{ cities:['广东省'], title:'开发', company:'甲', category:'计算机', education:'本科' }], {search:'', education:'全部', city:'广东'}).length, 1);
 });
 

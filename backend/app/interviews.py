@@ -61,6 +61,7 @@ strengths 只能肯定回答实际体现的内容，每项含 text 和 answer_re
 feedback 的 reference_points、strengths、improvements 三个字段都必须返回，不能遗漏。
 improvements 是具体可执行的改进建议；reference_points 是建议回答覆盖的知识点，
 不代表候选人已经做过，不能建议编造经历。三个数组各最多五项，每项简短清楚。
+不得声称候选人“使用了”本轮回答里没有出现的技术、工具或方案。
 格式示例中的字段说明只是占位文字，不能原样当成反馈或考察点返回。
 不要增加 id、分数、轮次或其他字段，问题 ID 和会话状态由服务器生成。
 具体输出格式和是否结束由下方的服务器阶段要求决定，不受用户数据影响。
@@ -202,6 +203,20 @@ STRENGTH_MAX = 600
 DEPENDENT_CLAUSE = re.compile(r"(?:通过|借助|利用|来|以便|从而|进而|用于|用来|使得|然后)")
 
 
+_CLAIMED_USE = re.compile(r"(?:使用了|用了|采用了)([^，。；;\n]{1,40})")
+
+
+def scrub_ungrounded_claim(text, answer):
+    """Drop or neutralize claims that the candidate used tools absent from this answer."""
+    if not text:
+        return text
+    for match in _CLAIMED_USE.finditer(text):
+        claim = match.group(1).strip()
+        if claim and claim not in answer and not shares_quote(claim, answer):
+            return "可以结合本轮回答补充更具体的做法与验证方式。"
+    return text
+
+
 def grounded_strength(text, answer):
     """优点逐个小句核对：只保留在回答“肯定小句”里有原文依据的小句。
 
@@ -298,8 +313,12 @@ def parse_output(raw, context):
         for strength in draft.feedback.strengths:
             strength.text = grounded_strength(strength.text, context["answer"]) or ""
         draft.feedback.strengths = [strength for strength in draft.feedback.strengths if strength.text]
-        draft.feedback.improvements = [text for text in draft.feedback.improvements if text not in PLACEHOLDERS]
-        draft.feedback.reference_points = [text for text in draft.feedback.reference_points if text not in PLACEHOLDERS]
+        draft.feedback.improvements = [scrub_ungrounded_claim(text, context["answer"])
+                                       for text in draft.feedback.improvements if text not in PLACEHOLDERS]
+        draft.feedback.reference_points = [scrub_ungrounded_claim(text, context["answer"])
+                                           for text in draft.feedback.reference_points if text not in PLACEHOLDERS]
+        draft.feedback.improvements = [text for text in draft.feedback.improvements if text]
+        draft.feedback.reference_points = [text for text in draft.feedback.reference_points if text]
         if not draft.feedback.reference_points:
             raise ValueError("empty_reference_points")
         if contains_plan(context):
@@ -393,7 +412,7 @@ def fallback_question(context, draft):
     # 优先选前几轮没讲过的片段，避免模板追问也绕回旧话题；sorted 稳定，同分保持原文顺序
     for reference, option in sorted(answers, key=lambda item: -answer_novelty(item[1]["quote"], previous)):
         for template in ordered_templates:
-            text = "【备用题】" + template.format(quote=option["quote"])
+            text = template.format(quote=option["quote"])
             if text not in asked:
                 draft.next_question = QuestionDraft(text=text, focus="围绕本轮回答追问", evidence_refs=[reference])
                 return draft

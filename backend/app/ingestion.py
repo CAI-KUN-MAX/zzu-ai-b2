@@ -17,6 +17,7 @@ from pypdf import PdfReader
 from pypdf.errors import DependencyError, FileNotDecryptedError
 from app.ocr import OcrUnavailable, get_provider, recognize_image
 from app.resume_content import classify_resume
+from app.resume_text import normalize_resume_text
 from app.storage import RESTART_ERROR, Store, data_directory, now
 
 logger = logging.getLogger(__name__)
@@ -30,6 +31,7 @@ class IngestError(Exception):
 
 
 def clean_text(text):
+    text = normalize_resume_text(text)
     lines = text.replace("\u3000", " ").replace("\ufeff", "").replace("\xa0", " ").splitlines()
     counts = Counter(line.strip() for line in lines if line.strip())
     result = []

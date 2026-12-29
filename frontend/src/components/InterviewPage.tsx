@@ -9,6 +9,7 @@ import { AnswerEditor } from "./interview/AnswerEditor";
 import { InterviewerOrb, type OrbState } from "./interview/InterviewerOrb";
 import { InterviewReview, ReviewDialog } from "./interview/InterviewReview";
 import { useInterview, useReport, type InterviewController } from "./interview/useInterview";
+import { displayInterviewQuestion, ResumeParseViewer } from "./ResumeParseViewer";
 import "../styles/interview.css";
 
 interface InterviewPageProps {
@@ -40,20 +41,21 @@ function Progress({ session }: { session: InterviewSession }) {
   );
 }
 
-type WelcomeProps = Pick<InterviewPageProps, "resumeName" | "resumeStatus"> & {
+type WelcomeProps = Pick<InterviewPageProps, "resumeName" | "resumeStatus" | "resumeId"> & {
   job: string;
   interview: InterviewController;
 };
 
-function Welcome({ resumeName, resumeStatus, job, interview }: WelcomeProps) {
+function Welcome({ resumeId, resumeName, resumeStatus, job, interview }: WelcomeProps) {
   const { pending, failure, start, recover } = interview;
   return (
     <div className="iv-welcome fade-in">
       <p className="iv-invitation">围绕这份简历练习 {DEFAULT_MAX_ROUNDS} 轮，每次回答后都有反馈。</p>
       <p className="iv-file"><FileText size={17} /><span>{resumeName}</span></p>
       {resumeStatus === "need_review" && (
-        <p className="iv-warning"><CircleAlert size={17} />简历文字识别质量偏低，建议先核对原件。</p>
+        <p className="iv-warning"><CircleAlert size={17} />解析结果建议人工核对，请先查看解析原文。</p>
       )}
+      <ResumeParseViewer resumeId={resumeId} />
       {failure && <p className="iv-error" role="alert">{failure.message}</p>}
       <div className="iv-actions">
         {failure?.recoverable && <Button variant="secondary" onClick={recover}>重试恢复</Button>}
@@ -61,7 +63,7 @@ function Welcome({ resumeName, resumeStatus, job, interview }: WelcomeProps) {
           {pending === "recover" ? "正在恢复面试…" : pending === "create" ? "正在出题…" : <>开始第 1 轮<ArrowRight size={19} /></>}
         </Button>
       </div>
-      <p className="iv-note">{IS_MOCK_MODE ? "本次使用示例问题与反馈，仅供体验。" : "AI 生成的问题和反馈仅供练习，必要时使用标注的系统备用题，不代表录用判断。"}</p>
+      <p className="iv-note">{IS_MOCK_MODE ? "本次使用示例问题与反馈，仅供体验。" : "AI 生成的问题和反馈仅供练习，不代表录用判断。"}</p>
       <p className="sr-only">目标岗位为{job}</p>
     </div>
   );
@@ -142,9 +144,9 @@ export function InterviewPage({
             {active ? question?.focus : complete ? job : "模拟面试"}
             {active && <span role="status">{status}</span>}
           </p>
-          <h1 ref={heading} tabIndex={-1}>{active ? question?.text : complete ? "本次练习完成" : job}</h1>
+          <h1 ref={heading} tabIndex={-1}>{active ? displayInterviewQuestion(question?.text) : complete ? "本次练习完成" : job}</h1>
         </div>
-        {!session && <Welcome job={job} resumeName={resumeName} resumeStatus={resumeStatus} interview={interview} />}
+        {!session && <Welcome job={job} resumeId={resumeId} resumeName={resumeName} resumeStatus={resumeStatus} interview={interview} />}
         {active && (
           <>
             {rounds.length > 0 && (

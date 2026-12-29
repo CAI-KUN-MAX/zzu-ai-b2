@@ -102,7 +102,7 @@ export function MatchDetail({
         <div className="match-ring">
           <ProgressRing size={136} value={item.score} color="var(--match-color)" label="匹配分">
             <strong>{item.score}</strong>
-            <span>匹配分</span>
+            <span>综合匹配度</span>
           </ProgressRing>
         </div>
         <div className="match-identity">

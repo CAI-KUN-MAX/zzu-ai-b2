@@ -4,6 +4,8 @@ import time
 from datetime import datetime, timezone
 from fastapi import HTTPException
 
+from app.job_sanitize import sanitize_job_dict
+
 
 def iso_timestamp(value):
     return datetime.fromtimestamp(value, timezone.utc).isoformat() if isinstance(value, (int, float)) else value
@@ -34,9 +36,9 @@ class HistoryService:
             result["resume"]["resume_id"] = resume["id"]
         elif kind == "job_match":
             recommendation = bool(payload.get("recommendation"))
-            jobs = payload["jobs"]
+            jobs = [sanitize_job_dict(j) for j in payload["jobs"]]
             if recommendation:
-                visible = {i["job_id"] for i in json.loads(row["result"] or "[]")[:8]}
+                visible = {i["job_id"] for i in json.loads(row["result"] or "[]")[:20]}
                 jobs = [j for j in jobs if j["job_id"] in visible]
             mode = "recommend" if recommendation else "manual"
             entry.update(title="岗位推荐" if recommendation else "岗位匹配", mode=mode,

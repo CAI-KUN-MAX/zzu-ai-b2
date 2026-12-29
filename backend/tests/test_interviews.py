@@ -114,7 +114,8 @@ class InterviewTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
         result = response.json()
         self.assertEqual(result["next_question"]["source"], "fallback")
-        self.assertTrue(result["next_question"]["text"].startswith("【备用题】"))
+        self.assertFalse(result["next_question"]["text"].startswith("【备用题】"))
+        self.assertNotIn("【备用题】", result["next_question"]["text"])
         self.assertEqual(self.state(session["interview_id"])["round"], 2)
         calls = self.model.chat.completions.create.await_count
         replay = self.submit(session["interview_id"], session["question"]["id"])

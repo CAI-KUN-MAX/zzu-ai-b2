@@ -23,7 +23,7 @@ async def testing_pool(request: Request, category: Category | None = None, educa
 
 @router.get("/api/jobs/{job_id}", response_model=Job)
 async def get_job(job_id: str, request: Request):
-    job = request.app.state.job_repository.jobs.get(job_id)
+    job = request.app.state.job_repository.public_job(job_id)
     if job is None:
         fail(404, "JOB_NOT_FOUND", "岗位不存在")
     return job

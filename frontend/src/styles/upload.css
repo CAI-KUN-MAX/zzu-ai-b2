@@ -79,6 +79,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.upload-privacy { margin-top: 8px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.resume-parse-text { max-height: 60vh; overflow: auto; white-space: pre-wrap; font-size: 14px; line-height: 1.7; }
 
 .resume-file-name > span {
   display: flex;

@@ -5,7 +5,8 @@ import type { DeepReport, DimensionName, Overview, Practice, ReportState } from 
 const labels: Record<DimensionName, string> = { professional_knowledge: "专业知识", logical_thinking: "逻辑思维", communication: "表达能力", project_practice: "项目实践", problem_solving: "问题解决", job_fit: "岗位匹配" };
 const keys = Object.keys(labels) as DimensionName[];
 const directions = ["计算机 / 后端开发", "计算机 / 前端开发", "计算机 / 数据分析", "计算机 / 算法", "计算机 / 测试"];
-const button = "rounded-lg border border-surface-line bg-white px-3 py-2 text-sm hover:border-brand-300 disabled:opacity-50";
+const button = "rounded-xl border border-surface-line bg-white px-3 py-2 text-sm min-h-11 hover:border-[var(--accent)] disabled:opacity-50";
+const selectClass = "growth-select min-h-11 rounded-xl border border-surface-line bg-white px-3 py-2 text-sm";
 function level(score: number | null) { return score === null ? "暂无法评估" : score >= 90 ? "优秀" : score >= 80 ? "良好" : score >= 70 ? "合格" : score >= 60 ? "有待加强" : "重点提升"; }
 
 function Radar({ report, other }: { report: DeepReport; other?: DeepReport }) {
@@ -80,11 +81,15 @@ export function GrowthPage({ initialId }: { initialId?: string }) {
   return <div className="container-page activity-panel"><section className="dashboard-panel dashboard-wide space-y-5">
     <div><h1 className="text-xl font-semibold">我的成长中心</h1><p className="picker-hint">基于真实面试记录，关注每一次进步。</p></div>
     {error ? <p role="alert" className="text-sm text-rose-700">{error}</p> : null}
-    <div className="grid gap-3 sm:grid-cols-3"><p>已完成面试 <strong>{overview?.interview_count ?? "—"}</strong></p><p>深度报告 <strong>{overview?.reports.length ?? "—"}</strong></p><p>专项练习 <strong>{practices.length}</strong></p></div>
+    <div className="grid gap-3 sm:grid-cols-3">
+      <p className="rounded-xl border border-surface-line bg-white/80 p-4">已完成面试 <strong>{overview ? overview.interview_count : 0}</strong></p>
+      <p className="rounded-xl border border-surface-line bg-white/80 p-4">深度报告 <strong>{overview ? overview.reports.length : 0}</strong></p>
+      <p className="rounded-xl border border-surface-line bg-white/80 p-4">专项练习 <strong>{practices.length}</strong></p>
+    </div>
     <p className="text-sm">最近评分：{overview?.latest_score ?? "暂无法评估"}；较上次可比面试：{overview?.latest_change === null || overview?.latest_change === undefined ? "暂无可比记录" : `${overview.latest_change >= 0 ? "+" : ""}${overview.latest_change}`}</p>
-    <div className="flex flex-wrap gap-3 items-center"><label>成长目标 <select className={button} value={overview?.goal ?? "auto"} onChange={e => void action(() => setGoal(e.target.value), true)}><option value="auto">系统推荐</option>{keys.map(key => <option key={key} value={key}>{labels[key]}</option>)}</select></label><span>阶段成就：{overview?.achievements.join("、") || "完成复盘后解锁"}</span></div>
-    <div className="flex flex-wrap gap-2"><label>历史报告 <select className={button} disabled={busy} value={selected} onChange={e => setSelected(e.target.value)}><option value="">请选择</option>{initialId && !overview?.reports.some(x => x.interview_id === initialId) ? <option value={initialId}>当前面试</option> : null}{overview?.reports.map(item => <option key={item.interview_id} value={item.interview_id}>{item.title} · {new Date(item.created_at).toLocaleDateString()}</option>)}</select></label></div>
-    {!selected ? <p className="picker-hint">从历史记录选择已完成的面试，可生成或查看深度复盘。</p> : null}
+    <div className="flex flex-wrap gap-3 items-center"><label>成长目标 <select className={selectClass} value={overview?.goal ?? "auto"} onChange={e => void action(() => setGoal(e.target.value), true)}><option value="auto">系统推荐</option>{keys.map(key => <option key={key} value={key}>{labels[key]}</option>)}</select></label><span>阶段成就：{overview?.achievements.join("、") || "完成复盘后解锁"}</span></div>
+    <div className="flex flex-wrap gap-2"><label>历史报告 <select className={selectClass} disabled={busy} value={selected} onChange={e => setSelected(e.target.value)}><option value="">请选择</option>{initialId && !overview?.reports.some(x => x.interview_id === initialId) ? <option value={initialId}>当前面试</option> : null}{overview?.reports.map(item => <option key={item.interview_id} value={item.interview_id}>{item.title} · {new Date(item.created_at).toLocaleDateString()}</option>)}</select></label></div>
+    {!selected ? <div className="rounded-xl border border-dashed border-surface-line p-5"><p className="picker-hint">完成一场模拟面试后，这里会统计次数并生成深度复盘。</p><p className="picker-hint">还没有可查看的报告时，先从匹配结果开始练习。</p></div> : null}
     {selected && state?.status === "not_started" ? <button className={button} disabled={busy} onClick={() => void action(() => generateReport(selected), true)}>生成深度复盘</button> : null}
     {state?.status === "running" || state?.status === "queued" ? <p role="status">深度复盘正在生成，基础面试反馈仍可在历史记录中查看。</p> : null}
     {state?.status === "failed" ? <p role="alert">{state.error} <button className={button} disabled={busy} onClick={() => void action(() => generateReport(selected), true)}>重试</button></p> : null}

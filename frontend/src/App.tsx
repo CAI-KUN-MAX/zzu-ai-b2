@@ -22,17 +22,13 @@ import { AuthDialog } from "./components/AuthDialog";
 import { Button, Dialog, EmptyState, Skeleton, ToastProvider, useToast } from "./components/ui";
 
 function currentRoute(): Route {
-  switch (location.hash) {
-    case "#result":
-      return "result";
-    case "#jobs":
-      return "jobs";
-    case "#growth": return IS_MOCK_MODE ? "records" : "growth";
-    case "#records":
-      return "records";
-    default:
-      return "home";
-  }
+  const hash = location.hash;
+  if (hash === "#result") return "result";
+  if (hash === "#jobs") return "jobs";
+  if (hash === "#growth") return IS_MOCK_MODE ? "records" : "growth";
+  if (hash === "#records") return "records";
+  if (hash === "#interview" || hash.startsWith("#interview/")) return "interview";
+  return "home";
 }
 
 export default function App() {
@@ -84,20 +80,22 @@ function Workspace({ auth }: { auth: ReturnType<typeof useAuth> }) {
     };
   }, []);
   useEffect(() => {
-    setInterview(false);
+    setInterview(route === "interview");
     window.scrollTo(0, 0);
     document.getElementById("main-content")?.focus({ preventScroll: true });
   }, [route, task]);
 
-  function navigate(next: Route, id = next === "result" ? lastMatch?.taskId : undefined) {
+  function navigate(next: Route, id = next === "result" || next === "interview" ? lastMatch?.taskId : undefined) {
     if (next === route && task === id) return;
+    const hash = next === "home" ? "" : next === "interview" ? "#interview" : "#" + next;
     history.pushState(
       { task: id },
       "",
-      location.pathname + location.search + (next === "home" ? "" : "#" + next),
+      location.pathname + location.search + hash,
     );
     setRoute(next);
     setTask(id);
+    setInterview(next === "interview");
   }
   function open(record: MatchRecord) {
     // Ignore late replies from a previous account or an abandoned page.
@@ -131,7 +129,12 @@ function Workspace({ auth }: { auth: ReturnType<typeof useAuth> }) {
   }
   const onHome = () => navigate("home");
   const onBrowse = () => navigate("jobs");
-  const shared = { workspace, lastMatch, onOpenLastMatch: () => navigate("result") };
+  const shared = {
+    workspace,
+    lastMatch,
+    onOpenLastMatch: () => navigate("result"),
+    onContinueInterview: lastMatch ? () => navigate("interview", lastMatch.taskId) : undefined,
+  };
   return (
     <>
       <div hidden={interview} className="contents">
@@ -146,7 +149,7 @@ function Workspace({ auth }: { auth: ReturnType<typeof useAuth> }) {
           }}
         />
       </div>
-      <main id="main-content" tabIndex={-1} key={route} className={interview ? "is-immersive" : "fade-in"}>
+      <main id="main-content" tabIndex={-1} key={route === "interview" ? "result" : route} className={interview ? "is-immersive" : "fade-in"}>
         {route === "home" && <HomePage {...shared} onBrowse={onBrowse} onRecommend={recommend} />}
         {route === "jobs" && (
           <JobMatchPage
@@ -171,6 +174,8 @@ function Workspace({ auth }: { auth: ReturnType<typeof useAuth> }) {
             <Button variant="secondary" onClick={() => navigate("growth")}>我的成长中心</Button>
             <ServerHistory authenticated={!!auth.user} onOpenMatch={open}
               onOpenGrowth={id => navigate("growth", id)}
+              onBrowse={onBrowse}
+              onContinueInterview={() => lastMatch && navigate("interview", lastMatch.taskId)}
               onUseResume={entry => {
                 if (!entry.ingest_task_id || workspace.upload.uploading) return;
                 workspace.upload.restore(entry.ingest_task_id);
@@ -192,14 +197,17 @@ function Workspace({ auth }: { auth: ReturnType<typeof useAuth> }) {
             }}
           />
         )}
-        {route === "result" &&
+        {(route === "result" || route === "interview") &&
           (match ? (
             <JobResultPage
               key={match.taskId}
               {...match}
               onOpenGrowth={id => navigate("growth", id)}
-              interviewOpen={interview}
-              onInterviewOpenChange={setInterview}
+              interviewOpen={interview || route === "interview"}
+              onInterviewOpenChange={(open) => {
+                setInterview(open);
+                navigate(open ? "interview" : "result", match.taskId);
+              }}
               onReset={onBrowse}
               onRestart={(taskId) => open({ ...match, taskId, savedAt: Date.now() })}
             />

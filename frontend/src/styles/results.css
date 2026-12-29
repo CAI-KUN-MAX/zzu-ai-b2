@@ -206,12 +206,12 @@
   grid-column: 1 / -1;
   display: grid;
   align-items: center;
-  grid-template-columns: 7.5em 6em 1fr 2em;
+  grid-template-columns: 7.5em 6em 1fr 3.2em;
   gap: 8px;
   font-size: 14px;
 }
 .report-dimension small { font-size: var(--small); color: var(--muted); }
-.report-dimension strong { grid-column: 4; text-align: end; font-size: 16px; }
+.report-dimension strong { grid-column: 4; text-align: end; font-size: 16px; white-space: nowrap; min-width: 2.4em; }
 .report-track { grid-column: 3; height: 7px; background: var(--subtle); border-radius: 8px; overflow: hidden; }
 .report-track span {
   display: block;

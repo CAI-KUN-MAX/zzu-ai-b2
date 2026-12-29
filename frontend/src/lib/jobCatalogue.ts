@@ -85,8 +85,40 @@ export function loadJobCatalogue(fetcher: FetchPage): Promise<JobList> {
   return entry.promise;
 }
 
+const CITY_ALIASES: Record<string, string> = {
+  中国香港: "香港", 香港特别行政区: "香港", 香港特区: "香港", "hong kong": "香港", hongkong: "香港",
+  中国澳门: "澳门", 澳门特别行政区: "澳门", india: "印度", India: "印度",
+  Bengaluru: "班加罗尔", Bangalore: "班加罗尔", Philippines: "菲律宾",
+  "Metro Manila": "马尼拉", Makati: "马尼拉", "United States": "美国",
+  California: "美国", "San Francisco": "旧金山", "Foster City": "福斯特城",
+};
+
+const KNOWN_CITIES = [
+  "北京", "上海", "天津", "重庆", "石家庄", "南京", "苏州", "杭州", "宁波", "嘉兴",
+  "合肥", "福州", "厦门", "南昌", "济南", "青岛", "郑州", "武汉", "长沙", "广州",
+  "深圳", "珠海", "东莞", "佛山", "成都", "西安", "香港", "澳门", "台北", "印度",
+  "班加罗尔", "菲律宾", "马尼拉", "美国", "旧金山", "全国",
+].sort((a, b) => b.length - a.length);
+
 export function normalizeCity(city: string) {
-  return city.trim().replace(/(?:特别行政区|壮族自治区|回族自治区|维吾尔自治区|自治区|[市省])$/, "");
+  let text = city.normalize("NFKC").trim();
+  text = text.replace(/[（(][^）)]*[）)]/g, "").replace(/等$/, "").trim();
+  const alias = CITY_ALIASES[text] || CITY_ALIASES[text.toLowerCase()];
+  if (alias) return alias;
+  const stripped = text.replace(/(?:特别行政区|壮族自治区|回族自治区|维吾尔自治区|自治区|[市省])$/, "").trim() || text;
+  const strippedAlias = CITY_ALIASES[stripped] || CITY_ALIASES[stripped.toLowerCase()];
+  if (strippedAlias) return strippedAlias;
+  for (const known of KNOWN_CITIES) {
+    if (stripped === known || stripped.startsWith(known) || text.startsWith(known)) return known;
+  }
+  if (text.includes("香港")) return "香港";
+  if (text.includes("澳门")) return "澳门";
+  if (/(?:路|街|道|巷|号|座|楼|室|区|县)/.test(text)) {
+    const hit = KNOWN_CITIES.find((known) => text.includes(known));
+    if (hit) return hit;
+    return "";
+  }
+  return stripped;
 }
 
 const PROVINCE_CITIES: Record<string, string[]> = {

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FileText, ListRestart } from "lucide-react";
 import type { Job, JobMatchItem, ResumeStatus } from "../types";
-import { retryJobAnalysis, createJobMatch, createJobRecommendation, getJob, getJobMatchTask } from "../api/jobs";
+import { retryJobAnalysis, createJobMatch, createJobRecommendation, getJob, getJobMatchTask, getMatchContext } from "../api/jobs";
 import { readInterviewTips, saveInterviewTips } from "../lib/interviewTips";
 import { useTask } from "../lib/useTask";
 import { useLayerBack } from "../lib/useLayerBack";
@@ -148,11 +148,7 @@ export function JobResultPage({
 
   function choose(id: string) {
     setSelectedId(id);
-    const item = items.find(row => row.job_id === id);
-    if (item?.degraded_reason === "not_selected" && !item.report && !retryInFlight.current && !autoTriggered.current.has(id)) {
-      autoTriggered.current.add(id);
-      void handleItemRetry(id, { useCache: true });
-    }
+    // Viewing a recommendation must not rewrite ranking or create a history row.
     const top = layout.current?.getBoundingClientRect().top;
     if (top !== undefined && top < 0) layout.current?.scrollIntoView({ block: "start" });
   }
@@ -161,8 +157,24 @@ export function JobResultPage({
     resultScrollY.current = window.scrollY;
     setSelectedId(target.jobId);
     setInterview(target);
+    try { sessionStorage.setItem("offer.activeInterviewJob", target.jobId); } catch { /* optional */ }
     onInterviewOpenChange(true);
   }
+
+  useEffect(() => {
+    if (!interviewOpen || interview || !selected) return;
+    let cancelled = false;
+    const jobId = (() => {
+      try { return sessionStorage.getItem("offer.activeInterviewJob") || selected.job_id; } catch { return selected.job_id; }
+    })();
+    const item = items.find(row => row.job_id === jobId) ?? selected;
+    getMatchContext(taskId, item.job_id).then((context) => {
+      if (!cancelled) setInterview({ request: context.interview_request, title: item.title, jobId: item.job_id });
+    }).catch(() => {
+      if (!cancelled) onInterviewOpenChange(false);
+    });
+    return () => { cancelled = true; };
+  }, [interviewOpen, interview, selected, items, taskId, onInterviewOpenChange]);
 
   function exitInterview(confirmed?: string[]) {
     if (confirmed && interview) {
@@ -227,9 +239,14 @@ export function JobResultPage({
         {itemRetryError && <p role="alert">{itemRetryError}</p>}
         {itemRetry && <p role="status">正在重新分析岗位…</p>}
         {retryTransient && retryPollError && <Button onClick={refetchRetry}>重新获取分析进度</Button>}
-        {selected && task?.status === "succeeded" && selected.degraded && (
+        {selected && (task?.status === "succeeded" || task?.status === "failed") && selected.degraded && selected.degraded_reason !== "not_selected" && (
           <Button variant="secondary" disabled={!!itemRetry} onClick={() => handleItemRetry(selected.job_id)}>
-            重新分析 · {selected.title}
+            重新诊断 · {selected.title}
+          </Button>
+        )}
+        {selected && selected.degraded_reason === "not_selected" && !selected.report && (
+          <Button variant="secondary" disabled={!!itemRetry} onClick={() => handleItemRetry(selected.job_id, { useCache: true })}>
+            开始深度诊断 · {selected.title}
           </Button>
         )}
         {restartError && <p role="alert" className="match-error">{restartError}</p>}

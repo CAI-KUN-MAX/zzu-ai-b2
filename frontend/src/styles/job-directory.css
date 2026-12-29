@@ -1,4 +1,5 @@
 .jobs-page { padding-bottom: 48px; }
+.jobs-count-note { margin: 8px 0 0; font-size: 13px; width: 100%; }
 .jobs-page .page-heading, .job-selection header, .job-list-status {
   display: flex;
   justify-content: space-between;
