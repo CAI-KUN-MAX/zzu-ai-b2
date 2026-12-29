@@ -26,7 +26,7 @@ function SpeechHint({ speech, busy, onText }: Pick<Props, "speech"> & { busy: bo
       {!speech.supported ? "浏览器不支持语音识别，请打字作答。"
         : speech.status === "listening" ? (
           <><strong>正在识别{speech.interim ? `「${speech.interim}」` : "…"}</strong> 转写后请核对文字并手动提交。</>
-        ) : speech.hint ?? "语音由浏览器转写，可能使用在线服务。本站不保存录音，文字需手动提交。"}
+        ) : speech.hint ?? "语音由浏览器转写，可能使用在线服务。本站不保存录音。文字需手动提交。"}
     </p>
   );
 }

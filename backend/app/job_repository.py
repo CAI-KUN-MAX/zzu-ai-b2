@@ -1,21 +1,16 @@
 """Catalogue and task persistence; no schema changes or source-data writes."""
 import hashlib
 import json
-import re
 import sqlite3
 import uuid
 from pathlib import Path
 
 from app.hybrid_index import BM25Index, DEFAULT_VECTOR_PREFIX, PersistentVectorIndex
+from app.job_sanitize import normalize_cities, normalize_city, sanitize_job_dict
 from app.job_schemas import Job
 from app.storage import now
 
 CATALOGUE_PATH = Path(__file__).resolve().parents[1] / "catalogue" / "jobs.v1.json"
-_CITY_SUFFIX_RE = re.compile(r"(?:特别行政区|壮族自治区|回族自治区|维吾尔自治区|自治区|[市省])$")
-
-
-def normalize_city(city: str) -> str:
-    return _CITY_SUFFIX_RE.sub("", city.strip())
 
 
 def test_ready(job):
@@ -34,10 +29,13 @@ class JobRepository:
         if len(self.jobs) != len(jobs):
             raise ValueError("duplicate catalogue job_id")
         # 启动期预计算序列化字典与标准化城市集合，避免 3,000+ 岗位推荐时重复 model_dump 与字符串处理
-        self.job_dicts = {job.job_id: job.model_dump(mode="json") for job in jobs}
+        self.job_dicts = {job.job_id: sanitize_job_dict(job.model_dump(mode="json")) for job in jobs}
         self._normalized_cities = {
-            job.job_id: {normalize_city(c) for c in job.cities if c.strip()}
+            job.job_id: set(normalize_cities(job.cities))
             for job in jobs
+        }
+        self.public_jobs = {
+            job_id: Job.model_validate(data) for job_id, data in self.job_dicts.items()
         }
         self.bm25_index = BM25Index.build({
             job.job_id: f"{job.title}\n{job.company}\n{job.jd_text}"
@@ -55,7 +53,14 @@ class JobRepository:
         if cached is not None:
             return cached
         job = self.jobs.get(job_id)
-        return job.model_dump(mode="json") if job is not None else None
+        return sanitize_job_dict(job.model_dump(mode="json")) if job is not None else None
+
+    def public_job(self, job_id):
+        cached = getattr(self, "public_jobs", {}).get(job_id)
+        if cached is not None:
+            return cached
+        job = self.jobs.get(job_id)
+        return Job.model_validate(sanitize_job_dict(job.model_dump(mode="json"))) if job is not None else None
 
     def list(self, category=None, education=None, application_status=None, page=1, page_size=20):
         items = sorted((job for job in self.jobs.values()
@@ -64,16 +69,20 @@ class JobRepository:
                         and ((job.application_status == "open" or test_ready(job)) if application_status is None
                              else job.application_status == application_status)),
                        key=lambda job: job.job_id)
+        page_items = [self.public_job(job.job_id) or Job.model_validate(sanitize_job_dict(job.model_dump(mode="json")))
+                      for job in items[(page - 1) * page_size:page * page_size]]
         return dict(catalogue_version=self.version, total=len(items), page=page, page_size=page_size,
-                    items=items[(page - 1) * page_size:page * page_size])
+                    items=page_items)
 
     def testing_pool(self, category=None, education=None, page=1, page_size=20):
         items = sorted((job for job in self.jobs.values()
                         if test_ready(job) and (category is None or job.category == category)
                         and (education is None or job.education == education)),
                        key=lambda job: job.job_id)
+        page_items = [self.public_job(job.job_id) or Job.model_validate(sanitize_job_dict(job.model_dump(mode="json")))
+                      for job in items[(page - 1) * page_size:page * page_size]]
         return dict(catalogue_version=self.version, total=len(items), page=page, page_size=page_size,
-                    items=items[(page - 1) * page_size:page * page_size])
+                    items=page_items)
 
     def recommendation_candidates(self, category=None, city=None):
         target_city = normalize_city(city) if city else None

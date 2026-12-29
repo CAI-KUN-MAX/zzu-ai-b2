@@ -9,11 +9,11 @@ from app.schemas import Gap, Highlight
 SKILLS = {
     "Java": ("Java",), "JavaScript": ("JavaScript",), "TypeScript": ("TypeScript",),
     "Python": ("Python",), "Go": ("Go", "Golang"), "C++": ("C++",), "C#": ("C#",),
-    "Spring Boot": ("Spring Boot", "SpringBoot"),
+    "Spring Boot": ("Spring Boot", "SpringBoot", "Springboot"),
     "MyBatis": ("MyBatis",), "MySQL": ("MySQL",), "Redis": ("Redis",),
-    "RabbitMQ": ("RabbitMQ",), "Docker": ("Docker",), "Kubernetes": ("Kubernetes",),
-    "React": ("React",), "Vue": ("Vue",), "FastAPI": ("FastAPI",),
-    "PostgreSQL": ("PostgreSQL",), "SQL": ("SQL",), "Git": ("Git",),
+    "RabbitMQ": ("RabbitMQ",), "Docker": ("Docker",), "Kubernetes": ("Kubernetes", "K8s"),
+    "React": ("React", "React.js", "ReactJS"), "Vue": ("Vue", "Vue.js", "VueJS"), "FastAPI": ("FastAPI",),
+    "PostgreSQL": ("PostgreSQL", "Postgres"), "SQL": ("SQL",), "Git": ("Git",),
     "Linux": ("Linux",), "Spark": ("Spark",), "Excel": ("Excel",),
     "Pandas": ("Pandas",), "PyTorch": ("PyTorch",), "TensorFlow": ("TensorFlow",),
     "PCR": ("PCR", "聚合酶链式反应"), "用户访谈": ("用户访谈", "user interview", "user interviews"),
@@ -41,8 +41,13 @@ STARTER_EXERCISES = {
 
 
 def mentions(text, name):
-    return any(re.search(rf"(?<![A-Za-z0-9]){re.escape(alias)}(?![A-Za-z0-9])", text, re.I)
-               for alias in SKILLS[name])
+    if any(re.search(rf"(?<![A-Za-z0-9]){re.escape(alias)}(?![A-Za-z0-9])", text, re.I)
+           for alias in SKILLS[name]):
+        return True
+    # MySQL / PostgreSQL practice is also SQL evidence when the JD asks for SQL.
+    if name == "SQL":
+        return mentions(text, "MySQL") or mentions(text, "PostgreSQL")
+    return False
 
 
 def is_practical(part, project, name):
@@ -147,7 +152,8 @@ def reconcile_job_report(report, skills):
                                    rewrite_suggestion=f"仅在确有相关经历时补充：使用 {name} 完成【真实任务】，取得【真实成果】。",
                                    severity="medium"))
     if skills:
-        report.summary = f"依据简历原文与岗位要求分析，综合匹配度为 {report.overall_score} 分；技能证据请结合原文核对。"
+        report.summary = (f"依据简历原文与岗位要求分析，诊断分为 {report.overall_score} 分；"
+                          "技能证据请结合原文核对。")
     return report
 
 

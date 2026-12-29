@@ -18,7 +18,10 @@ from app.job_repository import test_ready
 from app.job_schemas import JobMatchRequest
 
 logger = logging.getLogger(__name__)
-SCORING_VERSION = "job-ranking-v13"
+SCORING_VERSION = "job-ranking-v14"
+SENIOR_TITLE = re.compile(r"高级|资深|专家|架构师|负责人|总监|经理")
+YEARS_REQUIRED = re.compile(r"(?:[5-9]|1\d)\s*年|[五六七八九十]\s*年")
+CAMPUS_HINT = re.compile(r"应届|校园|校招|实习|在校")
 # 单独出现时区分度低；不排除“可用性测试”等具体复合技能。
 GENERIC_JOB_TERMS = frozenset({"原型", "文档", "流程", "测试", "验证"})
 RECOMMENDATION_RECALL_LIMIT = 20
@@ -253,6 +256,37 @@ def apply_lightweight_recommendation_ranking(items, resume_text, bm25_index):
         item["score"] = score
         item.update(matching.level_fields(score))
     return ranked(items)
+
+
+def apply_campus_preference(items, resume_text, jobs_by_id):
+    """Keep entry/campus roles ahead of master-only or senior openings for student resumes."""
+    resume_ranks = [rank for rank, pattern in matching._EDUCATION_PATTERNS if pattern.search(resume_text)]
+    resume_edu = max(resume_ranks) if resume_ranks else 3
+    campus = bool(CAMPUS_HINT.search(resume_text) or resume_edu <= 3)
+    if not campus:
+        return items
+    for item in items:
+        job = jobs_by_id.get(item["job_id"]) or {}
+        penalty = 0
+        required = matching.EDUCATION_RANK.get(job.get("education"), 0)
+        if required and resume_edu and required - resume_edu >= 1:
+            penalty += 18
+        title = f"{job.get('title', '')} {job.get('jd_text', '')[:80]}"
+        if SENIOR_TITLE.search(job.get("title") or "") or YEARS_REQUIRED.search(title):
+            penalty += 12
+        if penalty:
+            score = max(0, item["score"] - penalty)
+            item["score"] = score
+            item["stage1_score"] = min(item.get("stage1_score", score), score)
+            item.update(matching.level_fields(score))
+    return ranked(items)
+
+
+def public_match_reason(item, job):
+    matched = [term for term in (item.get("matched") or []) if term][:3]
+    title = (job or {}).get("title") or item.get("title") or "该岗位"
+    skills = "、".join(matched) if matched else "现有经历"
+    return f"{title} 与简历中的{skills}较为契合，综合匹配度为 {item['score']} 分。"
 
 
 class JobMatchService:
@@ -490,6 +524,7 @@ class JobMatchService:
                         items = await asyncio.to_thread(
                             apply_lightweight_recommendation_ranking, items, row["text"], bm25_index
                         )
+                        items = apply_campus_preference(items, row["text"], jobs_by_id={job["job_id"]: job for job in snapshot["jobs"]})
                     payload = {**json.loads(self.repository.task(identifier)["payload"]),
                                "embedding_status": embedding_status, "embedding_error": embedding_error}
                     self.repository.update(identifier, payload=payload)
@@ -501,6 +536,8 @@ class JobMatchService:
                     selected = items[:top_k]
                     for item in items[top_k:]:
                         item.update(analysis_status="degraded", degraded_reason="not_selected" if top_k else "ai_disabled")
+                        if snapshot.get("recommendation") and not item.get("reason"):
+                            item["reason"] = public_match_reason(item, jobs_by_id.get(item["job_id"]))
                     if selected:
                         payload = {**json.loads(self.repository.task(identifier)["payload"]),
                                    "analysis_started_at": datetime.now(timezone.utc).isoformat()}
@@ -541,8 +578,13 @@ class JobMatchService:
                                     report = skill_evidence.reconcile_job_report(report, item["skill_assessments"])
                                     skill_evidence.validate_job_report(report, item["skill_assessments"])
                                     score = round(.35 * item["stage1_score"] + .65 * report.overall_score)
+                                    report.summary = (
+                                        f"依据简历原文与岗位要求分析，综合匹配度为 {score} 分；"
+                                        "技能证据请结合原文核对。"
+                                    )
                                     item.update(score=score, **matching.level_fields(score), degraded=False,
-                                                reason=report.summary, report=report.model_dump(),
+                                                reason=public_match_reason({**item, "score": score}, by_id.get(item["job_id"])),
+                                                report=report.model_dump(),
                                                 analysis_status="succeeded")
                         except asyncio.CancelledError:
                             raise

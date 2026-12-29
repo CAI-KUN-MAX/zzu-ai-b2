@@ -31,7 +31,7 @@ export function Diagnosis({ item }: { item: JobMatchItem }) {
   return (
     <article className="match-diagnosis" aria-label="简历诊断报告">
       <header>
-        <div className="report-note">{sample ? "模拟诊断" : "AI 诊断"} · {report.overall_score} 分</div>
+        <div className="report-note">{sample ? "模拟诊断" : "AI 诊断"} · 诊断分 {report.overall_score}</div>
         <p>{report.summary}</p>
       </header>
       <Highlights highlights={report.highlights ?? []} className="" />
@@ -42,7 +42,7 @@ export function Diagnosis({ item }: { item: JobMatchItem }) {
         <DimensionBars dimensions={report.dimension_scores ?? []} className="" />
       </details>
       <footer className="report-note">
-        {sample ? "模拟报告" : report.meta?.model && `由 ${report.meta.model} 生成`}
+        {sample ? "模拟报告" : "诊断结果仅供参考"}
         {Number.isFinite(report.meta?.elapsed_ms) && ` · 耗时 ${(report.meta.elapsed_ms / 1000).toFixed(1)} 秒`}
         <p>{report.disclaimer || "诊断与建议仅供参考，请以招聘要求为准。"}</p>
       </footer>

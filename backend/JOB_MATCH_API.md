@@ -20,7 +20,7 @@
 
 按用户确认，`open` 岗位必须有 `source_url`（岗位 JD 来源地址），但不强制提供单独的 `application_url`；未知投递入口保持 null，来源地址不自动视为投递入口。用户确认的状态是用户提供的信息，不代表系统独立验证或保证实际投递成功。目录验收中的 JD 完整性检查保持不变。
 
-`GET /api/jobs/{job_id}` 返回单条完整岗位；不存在为 404 JOB_NOT_FOUND。国家平台明确显示更新时间、但未给出首次发布日期时，按照用户授权将更新时间填入日期字段并在核验备注说明。`application_status=unverified` 可显式查看真实来源的候选岗位，其中部分历史记录仍只有摘要，不计入测试就绪集。待核验岗位没有明确投递入口时 `application_url=null`，不能把 `source_url` 当作投递地址；现有前端不显示状态，用户已知悉此限制。
+对外返回的岗位会规范化城市（如“北京市/上海（非出差期间）/香港特别行政区”合并为“北京/上海/香港”），并把含采集调试语句的 `verification_note` 替换为面向用户的核验说明；内部目录原文不改写。`GET /api/jobs/{job_id}` 返回单条完整岗位；不存在为 404 JOB_NOT_FOUND。国家平台明确显示更新时间、但未给出首次发布日期时，按照用户授权将更新时间填入日期字段并在核验备注说明。`application_status=unverified` 可显式查看真实来源的候选岗位，其中部分历史记录仍只有摘要，不计入测试就绪集。待核验岗位没有明确投递入口时 `application_url=null`，不能把 `source_url` 当作投递地址；现有前端不显示状态，用户已知悉此限制。
 
 `GET /api/jobs/testing-pool?category=生物医药&page=1&page_size=20` 返回满足完整性门槛的岗位，筛选标准为 JD 至少 80 字且同时具备岗位职责和任职要求。接口与普通目录采用同一 `JobList` 响应及分页、专业、最低学历筛选；`unverified` 不代表已确认可投。
 
@@ -38,7 +38,7 @@
 
 `GET /api/job-matches/{task_id}` 返回 `{status,stage,progress,analysis_completed,analysis_total,analysis_started_at,error,error_code,items}`。建议每 1–2 秒轮询；基础分完成后 items 全量返回。`analysis_total` 是实际选入逐岗深度分析的岗位数，`analysis_completed` 只计其中 `succeeded` 或已结束的 `degraded`；未选中的 `not_selected`/`ai_disabled` 不计入。`analysis_started_at` 是开始逐岗分析的 UTC ISO 8601 时间，开始前为 null；前端可据此计算已等待时间。items 字段及可直接使用的示例见 `examples/job_matches.json`。结果分数降序、同分 job_id 升序；AI 后重新排序。progress 不表示预计剩余时间。
 
-前 5 岗（推荐模式默认 `RECOMMENDATION_LLM_TOP_K=5`，手动匹配 `MATCH_LLM_TOP_K` 默认 8，0 关闭）共享现有 AI 并发门限（默认 `MATCH_CONCURRENCY=5`）；单岗总预算收紧至 60 秒（含并发等待），整批自开始处理起 165 秒含基础评分及向量处理，不含任务排队。这些预算不是 ETA。诊断报告新增 `evidence_degraded`（默认 `false`）及 `meta.evidence_total` / `meta.evidence_kept`：当模型返回有效 JSON 但个别引用未通过原文逐字校验时，直接剔除不合格条目（绝不改写或编造）、保留四维评分口径与权重并标注 `evidence_degraded=true`，不再整篇重新生成；仅在 JSON 解析或结构彻底失败时允许重试一次。整批超时使任务为 `failed/JOB_MATCH_TIMEOUT`，未结束岗位标为 `batch_timeout`，保留已有逐岗结果；单项超时只使该岗位降级。真实 AI 成功后 score=round(0.35*stage1_score+0.65*report.overall_score)，否则保持基础分。命中/缺口与 subscores 解释规则分；report 解释 AI 诊断。
+前 5 岗（推荐模式默认 `RECOMMENDATION_LLM_TOP_K=5`，手动匹配 `MATCH_LLM_TOP_K` 默认 8，0 关闭）共享现有 AI 并发门限（默认 `MATCH_CONCURRENCY=5`）；单岗总预算收紧至 60 秒（含并发等待），整批自开始处理起 165 秒含基础评分及向量处理，不含任务排队。这些预算不是 ETA。诊断报告新增 `evidence_degraded`（默认 `false`）及 `meta.evidence_total` / `meta.evidence_kept`：当模型返回有效 JSON 但个别引用未通过原文逐字校验时，直接剔除不合格条目（绝不改写或编造）、保留四维评分口径与权重并标注 `evidence_degraded=true`，不再整篇重新生成；仅在 JSON 解析或结构彻底失败时允许重试一次。整批超时使任务为 `failed/JOB_MATCH_TIMEOUT`，未结束岗位标为 `batch_timeout`，保留已有逐岗结果；单项超时只使该岗位降级。真实 AI 成功后 score=round(0.35*stage1_score+0.65*report.overall_score)，否则保持基础分。界面与摘要中的“综合匹配度”一律使用该最终 `score`；`report.overall_score` 只作为诊断分。命中/缺口与 subscores 解释规则分；report 解释 AI 诊断。
 
 每个岗位增加 `skill_assessments`，包含 `skill_name`、`requirement`（是否在 JD 中识别到该技能）、`jd_evidence`（JD 原文片段）、`resume_evidence`（简历原文片段数组）、`demonstrated_evidence`（被识别为实践描述的原文，其余为 null）、`evidence_status` 和 `assessment`。状态为 `demonstrated`（识别到实践描述）、`mentioned_only`（仅提及）、`not_found`（提取文本未找到）、`uncertain`（语境不清或否定）。识别基于有限术语和上下文规则，并非穷举；未找到只表示已提取文本中未识别到，不证明不会。已提取文本可能受 OCR 或排版影响，建议核对原文件。成功报告中涉及已识别技能的亮点和缺口按同一证据重新生成，不改变评分公式；未识别技能仍需人工核对。`matched` / `missing` 仍是规则评分关键词，与实践证据状态不同。字段对旧任务默认为空数组。
 

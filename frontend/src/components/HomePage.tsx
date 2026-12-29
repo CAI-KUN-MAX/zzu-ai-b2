@@ -17,6 +17,7 @@ interface HomePageProps {
   onRecommend: (resume: StoredResume) => Promise<void>;
   lastMatch: Omit<StoredJobMatch, "version"> | null;
   onOpenLastMatch: () => void;
+  onContinueInterview?: () => void;
 }
 
 function JobPreview({ workspace, onBrowse }: Pick<HomePageProps, "workspace" | "onBrowse">) {
@@ -32,7 +33,7 @@ function JobPreview({ workspace, onBrowse }: Pick<HomePageProps, "workspace" | "
       <header>
         <h2>岗位速览</h2>
         {available.count > 0 && (
-          <span className="muted num">{available.count} 个开放岗位 · {available.categories} 类专业</span>
+          <span className="muted num">{available.count} 个开放岗位 · {available.categories} 类专业（选岗页含待核验岗位）</span>
         )}
         {available.jobs.length > 0 && (
           <Button variant="link" className="preview-shuffle" onClick={() => setShuffleKey((value) => value + 1)}>
@@ -66,7 +67,7 @@ function JobPreview({ workspace, onBrowse }: Pick<HomePageProps, "workspace" | "
   );
 }
 
-export function HomePage({ workspace, onBrowse, onRecommend, lastMatch, onOpenLastMatch }: HomePageProps) {
+export function HomePage({ workspace, onBrowse, onRecommend, lastMatch, onOpenLastMatch, onContinueInterview }: HomePageProps) {
   const { resume, upload, selected } = workspace;
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string>();
@@ -130,10 +131,16 @@ export function HomePage({ workspace, onBrowse, onRecommend, lastMatch, onOpenLa
           <Button variant="link" size="sm" onClick={recommend}>重试</Button>
         </div>
       )}
-      {lastMatch && !returning && !upload.busy && (
+      {resume && lastMatch && lastMatch.resumeId === resume.resumeId && !returning && !upload.busy && (
         <button className="home-notice" type="button" onClick={onOpenLastMatch}>
           <History size={16} /><span>上次匹配 · {lastMatch.resumeName}</span>
           <strong>查看结果</strong><ChevronRight size={16} />
+        </button>
+      )}
+      {resume && lastMatch && onContinueInterview && (
+        <button className="home-notice" type="button" onClick={onContinueInterview}>
+          <History size={16} /><span>继续模拟面试</span>
+          <strong>进入面试</strong><ChevronRight size={16} />
         </button>
       )}
       <JobPreview workspace={workspace} onBrowse={onBrowse} />

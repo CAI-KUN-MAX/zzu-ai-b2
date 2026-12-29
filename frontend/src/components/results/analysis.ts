@@ -26,10 +26,11 @@ export function embeddingError(error?: EmbeddingError | null) {
 }
 
 export function similarityLabel(value: number): string {
-  if (value >= 0.7) return "很高";
-  if (value >= 0.55) return "较高";
-  if (value >= 0.4) return "一般";
-  if (value >= 0.25) return "较低";
+  const ratio = value > 1 ? value / 100 : value;
+  if (ratio >= 0.7) return "很高";
+  if (ratio >= 0.55) return "较高";
+  if (ratio >= 0.4) return "一般";
+  if (ratio >= 0.25) return "较低";
   return "很低";
 }
 

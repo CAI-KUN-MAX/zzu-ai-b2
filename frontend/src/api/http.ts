@@ -129,6 +129,7 @@ export interface RequestOptions {
   timeoutMessage?: string;
   /** 外部取消（轮询 cleanup、页面卸载） */
   signal?: AbortSignal;
+  retried?: boolean;
 }
 
 /**
@@ -164,6 +165,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     timeout = TIMEOUT_MS,
     timeoutMessage,
     signal,
+    retried = false,
   } = options;
 
   const controller = new AbortController();
@@ -201,6 +203,10 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     }
 
     if (!res.ok) {
+      if (res.status === 429 && method === "GET" && !retried) {
+        await wait(800);
+        return request<T>(path, { ...options, retried: true });
+      }
       throw toApiError(parsed, res.status);
     }
 

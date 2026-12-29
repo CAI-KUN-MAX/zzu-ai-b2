@@ -80,7 +80,7 @@ export function JobMatchPage({ workspace, onStartMatch, lastMatch, onOpenLastMat
       <header className="page-heading">
         <div>
           <h1 className="page-title">选择岗位</h1>
-          <p className="page-subtitle">选出感兴趣的岗位，用一份简历对比匹配度。</p>
+          <p className="page-subtitle">选出感兴趣的岗位，用一份简历对比匹配度。全部可匹配含待核验岗位，首页速览只统计开放岗位。</p>
         </div>
         {lastMatch && <Button variant="link" onClick={onOpenLastMatch}><History size={17} />上次结果</Button>}
       </header>

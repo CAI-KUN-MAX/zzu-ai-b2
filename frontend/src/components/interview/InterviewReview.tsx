@@ -3,6 +3,7 @@ import { Check, CheckCircle2, ChevronDown, Lightbulb, ListChecks } from "lucide-
 import { IS_MOCK_MODE } from "../../api/http";
 import { Button, Dialog, Skeleton } from "../ui";
 import type { Round, useReport } from "./useInterview";
+import { displayInterviewQuestion } from "../ResumeParseViewer";
 
 const GROUPS = [
   { field: "strengths", name: "做得好", Icon: CheckCircle2 },
@@ -19,7 +20,7 @@ function RoundReview({ record, expanded }: { record: Round; expanded?: boolean }
         <ChevronDown size={18} />
       </summary>
       <div className="iv-detail-body fade-in">
-        <h3>{record.question.text}</h3>
+        <h3>{displayInterviewQuestion(record.question.text)}</h3>
         <p className="iv-response">{record.answer}</p>
         {GROUPS.map(({ field, name, Icon }) => {
           const entries = record.feedback[field];

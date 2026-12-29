@@ -7,6 +7,8 @@ interface HistoryPageProps {
   onOpenMatch: (match: Omit<StoredJobMatch, "version">) => void;
   onUseResume: (entry: HistoryEntry) => void;
   onOpenGrowth: (id: string) => void;
+  onContinueInterview?: (id: string) => void;
+  onBrowse?: () => void;
 }
 
 const FILTERS: { value: HistoryFilter; label: string }[] = [
@@ -17,7 +19,7 @@ const FILTERS: { value: HistoryFilter; label: string }[] = [
 ];
 const KIND_LABEL = { job_match: "岗位匹配", resume: "简历", interview: "模拟面试" };
 const STATUS_LABEL: Record<string, string> = {
-  queued: "排队中", running: "处理中", succeeded: "已完成", failed: "未完成",
+  queued: "排队中", running: "处理中", succeeded: "已完成", partial: "部分完成", failed: "未完成",
   ready: "解析完成", need_review: "建议核对", parsing: "解析中", not_resume: "不是简历",
   active: "进行中", completed: "已完成", expired: "会话已过期",
 };
@@ -31,7 +33,7 @@ function errorText(error: unknown) {
   return error instanceof Error ? error.message : "暂时无法加载记录，请稍后重试";
 }
 
-export function HistoryPage({ authenticated, onOpenMatch, onUseResume, onOpenGrowth }: HistoryPageProps) {
+export function HistoryPage({ authenticated, onOpenMatch, onUseResume, onOpenGrowth, onContinueInterview, onBrowse }: HistoryPageProps) {
   const [kind, setKind] = useState<HistoryFilter>("all");
   const [page, setPage] = useState(1);
   const [attempt, setAttempt] = useState(0);
@@ -102,7 +104,7 @@ export function HistoryPage({ authenticated, onOpenMatch, onUseResume, onOpenGro
   return (
     <div className="activity-panel min-w-0 [overflow-wrap:anywhere]">
       <div className="picker-title">
-        <div><span className="offer-eyebrow">YOUR ACTIVITY</span><h1>历史记录</h1>
+        <div><span className="offer-eyebrow">练习记录</span><h1>历史记录</h1>
           <p>查看当前浏览器保存的简历、岗位匹配和模拟面试记录；清除 Cookie 后可能无法找回。</p>
         </div>
         <button type="button" className="picker-last" onClick={() => setAttempt(value => value + 1)} disabled={loading}>刷新记录</button>
@@ -112,11 +114,11 @@ export function HistoryPage({ authenticated, onOpenMatch, onUseResume, onOpenGro
         <div className="flex flex-wrap gap-2" role="group" aria-label="记录类型">
           {FILTERS.map(filter => <button key={filter.value} type="button" aria-pressed={kind === filter.value}
             onClick={() => { setKind(filter.value); setPage(1); }}
-            className={`rounded-xl px-3 py-2 text-sm ${kind === filter.value ? "bg-brand-600 text-white" : "border border-surface-line bg-white text-ink-700"}`}>{filter.label}</button>)}
+            className={`rounded-xl px-3 py-2 text-sm min-h-11 ${kind === filter.value ? "bg-[var(--primary)] text-white" : "border border-surface-line bg-white text-ink-700"}`}>{filter.label}</button>)}
         </div>
         {loading ? <p className="picker-hint" role="status">正在加载历史记录…</p> : error ? (
           <p className="picker-error" role="alert">{error} <button type="button" onClick={() => setAttempt(value => value + 1)}>重新加载</button></p>
-        ) : !data?.items.length ? <p className="picker-empty">这里还没有{kind === "all" ? "历史" : FILTERS.find(filter => filter.value === kind)?.label}记录。</p> : (
+        ) : !data?.items.length ? <div className="picker-empty"><p>这里还没有{kind === "all" ? "历史" : FILTERS.find(filter => filter.value === kind)?.label}记录。</p>{onBrowse && <button type="button" className="mt-3 rounded-xl bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-white min-h-11" onClick={onBrowse}>去选择岗位</button>}</div> : (
           <>
             <p className="picker-hint">共 {data.total} 条记录，按最近创建时间排列。</p>
             <ul className="mt-4 grid min-w-0 gap-3">
@@ -131,8 +133,12 @@ export function HistoryPage({ authenticated, onOpenMatch, onUseResume, onOpenGro
                     </p>
                   </div>
                   <button type="button" onClick={() => void openEntry(entry)} disabled={openingId === entry.id}
-                    className="shrink-0 rounded-xl bg-brand-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-60"
+                    className="shrink-0 rounded-xl bg-[var(--primary)] px-3 py-2 text-xs font-semibold text-white disabled:opacity-60 min-h-11"
                     aria-label={`查看${entry.title || KIND_LABEL[entry.kind]}`}>{openingId === entry.id ? "加载中…" : entry.kind === "job_match" ? "查看匹配" : "查看详情"}</button>
+                  {entry.kind === "interview" && entry.status === "active" && onContinueInterview && (
+                    <button type="button" className="shrink-0 rounded-xl bg-[var(--primary)] px-3 py-2 text-xs font-semibold text-white min-h-11"
+                      onClick={() => onContinueInterview(entry.id)}>继续面试</button>
+                  )}
                 </div>
               </li>)}
             </ul>

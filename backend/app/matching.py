@@ -43,6 +43,8 @@ SCREENING_STOP_TERMS = {
     "岗位", "岗位职责", "职责", "任职要求", "职位", "职位描述", "公司", "团队", "实习", "实习生",
     "使用", "编写", "设计", "优化", "查询", "开发", "配合", "能够", "协作", "协作开发", "学习",
     "专业", "学历", "本科", "硕士", "博士", "大专", "专科", "研究生", "学士",
+    "一种", "上传", "业务流程", "根据公司", "根据", "业务", "流程", "公司招聘", "相关工作",
+    "工作内容", "工作职责", "任职资格", "优先考虑", "具有良好", "以上学历",
 }
 
 # Explicit equivalents only. The visible canonical term remains tied to the JD;
@@ -57,6 +59,13 @@ SKILL_ALIASES = {
     "有限元分析": ("有限元分析", "finite element analysis", "fea"),
     "计算机辅助设计": ("计算机辅助设计", "computer aided design", "cad"),
     "结构化查询语言": ("结构化查询语言", "sql"),
+    "Spring Boot": ("Spring Boot", "SpringBoot", "Springboot"),
+    "Vue": ("Vue", "Vue.js", "VueJS"),
+    "React": ("React", "React.js", "ReactJS"),
+    "MySQL": ("MySQL",),
+    "JavaScript": ("JavaScript", "JS"),
+    "TypeScript": ("TypeScript", "TS"),
+    "Kubernetes": ("Kubernetes", "K8s"),
 }
 
 
@@ -97,6 +106,8 @@ def skill_aliases_in(text):
 
 def is_screening_term(term):
     if term in SCREENING_STOP_TERMS:
+        return False
+    if not term.isascii() and (len(term) < 2 or term in SCREENING_STOP_TERMS):
         return False
     return term.isascii() or len(term) <= 6
 
@@ -198,9 +209,44 @@ def build_resume_context(text):
     }
 
 
+def _canonical_skill(term):
+    folded = term.casefold().replace(" ", "")
+    for canonical, aliases in SKILL_ALIASES.items():
+        names = (canonical, *aliases)
+        if any(folded == alias.casefold().replace(" ", "") for alias in names):
+            return canonical
+    return term
+
+
+def reconcile_keyword_lists(matched, missing):
+    """Drop junk fragments and never list a matched skill as missing."""
+    clean_matched, seen = [], set()
+    for term in matched:
+        if term not in SKILL_ALIASES and not is_screening_term(term):
+            continue
+        key = _canonical_skill(term).casefold()
+        if key in seen:
+            continue
+        seen.add(key)
+        clean_matched.append(term)
+    clean_missing = []
+    for term in missing:
+        if term not in SKILL_ALIASES and not is_screening_term(term):
+            continue
+        key = _canonical_skill(term).casefold()
+        if key in seen:
+            continue
+        seen.add(key)
+        clean_missing.append(term)
+    return clean_matched, clean_missing
+
+
 def keyword_in_resume(term, text, runs, *, text_lower=None, has_negation=None):
-    candidates = set(SKILL_ALIASES.get(term, (term,)))
+    canonical = _canonical_skill(term)
+    candidates = set(SKILL_ALIASES.get(canonical, SKILL_ALIASES.get(term, (term,))))
+    candidates.add(term)
     candidates.update(TERM_IMPLICATIONS.get(term.lower(), set()))
+    candidates.update(TERM_IMPLICATIONS.get(canonical.lower(), set()))
     if text_lower is None:
         text_lower = text.lower()
     present = [candidate for candidate in candidates if candidate.lower() in text_lower]
@@ -216,9 +262,10 @@ def keyword_in_resume(term, text, runs, *, text_lower=None, has_negation=None):
             pattern = (rf"(?<!不)(?:没有|缺少|缺乏|不熟悉|不掌握|不会|未使用|未接触|未掌握|未学习|无)"
                        rf"\s*(?:使用|学习|接触)?\s*(?<![A-Za-z0-9]){re.escape(candidate)}(?![A-Za-z0-9])")
             positive_text = re.sub(pattern, " ", positive_text, flags=re.I)
-    if term in SKILL_ALIASES:
-        return any(contains_alias(positive_text, alias) for alias in SKILL_ALIASES[term])
-    if keyword_in_text(term, positive_text):
+    aliases = SKILL_ALIASES.get(canonical) or SKILL_ALIASES.get(term)
+    if aliases and any(contains_alias(positive_text, alias) for alias in aliases):
+        return True
+    if any(keyword_in_text(candidate, positive_text) for candidate in candidates):
         return True
     # 粘连串里按原大小写精确查找，至少 3 个字符，减少误命中
     if len(term) >= 3 and term.isascii():
@@ -257,6 +304,7 @@ def score_resume(jd, row, terms, jd_profile, required_education=None, *, resume_
         missing = [term for term in terms if term not in matched]
         similarity = cosine(jd_profile, profile2gram(text), left_sum_sq=jd_sum_sq) * 100
         education = education_score(jd, text, required_education)
+    matched, missing = reconcile_keyword_lists(matched, missing)
     skill = min(1, len(matched) / min(max(len(terms), 1), 15)) * 100
     score = round(.55 * skill + .30 * similarity + .15 * education)
     return dict(resume_id=row["id"], name=row["name"], score=score, **level_fields(score),

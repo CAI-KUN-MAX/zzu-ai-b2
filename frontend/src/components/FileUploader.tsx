@@ -6,6 +6,7 @@ import {
 import { DOCUMENT_ACCEPT, IMAGE_ACCEPT, fileKindOf, fileTypeLabel } from "../api/resumes";
 import type { ResumeUpload } from "../lib/useResumeUpload";
 import { Button, Dialog, useToast } from "./ui";
+import { ResumeParseViewer } from "./ResumeParseViewer";
 import "../styles/upload.css";
 
 interface FileUploaderProps {
@@ -148,8 +149,12 @@ export function FileUploader({ upload, disabled, heading, primary, secondary, tr
           </Button>}
         </div>
       )}
+      {resume && (
+        <p className="upload-privacy">简历仅用于本次匹配与面试练习，保存在当前浏览器会话对应的服务端记录中，不会公开展示。</p>
+      )}
+      {resume && <ResumeParseViewer resumeId={resume.resumeId} />}
       {resume?.status === "need_review" && (
-        <p className="upload-warning">部分文字识别不清，可能影响匹配结果。请核对原件，或换一份清晰的简历。</p>
+        <p className="upload-warning">解析结果建议人工核对。请查看解析原文，确认关键经历没有遗漏。</p>
       )}
       {(!hasFile || primary || secondary) && (
         <div className="upload-actions">

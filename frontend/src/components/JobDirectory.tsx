@@ -3,6 +3,7 @@ import { Check, ChevronDown, ChevronRight, LoaderCircle, Search, Sparkles } from
 import { useJobRecommendations } from "../lib/useJobRecommendations";
 import type { JobWorkspace } from "../lib/useJobWorkspace";
 import type { Job } from "../types";
+import { jobCities } from "../lib/jobCatalogue";
 import { cityLabel } from "./JobGlyph";
 import { JobJdDialog } from "./JobJdDialog";
 import { Button, EmptyState, Input, Skeleton } from "./ui";
@@ -89,17 +90,19 @@ export function JobDirectory({ workspace, disabled }: { workspace: JobWorkspace;
 
   const filters = useMemo(() => {
     const categories = new Map<string, number>([[ALL, jobs.length]]);
+    const openCount = jobs.filter((job) => job.application_status === "open").length;
     const cities = new Map<string, number>();
     const degrees = new Set<string>();
     for (const job of jobs) {
       categories.set(job.category, (categories.get(job.category) ?? 0) + 1);
       degrees.add(job.education);
-      for (const city of job.cities) cities.set(city, (cities.get(city) ?? 0) + 1);
+      for (const city of jobCities(job)) cities.set(city, (cities.get(city) ?? 0) + 1);
     }
     return {
       categories: Array.from(categories.entries()),
       degrees: Array.from(degrees),
       cities: Array.from(cities.entries()).sort((a, b) => b[1] - a[1]).map(([name]) => name),
+      openCount,
     };
   }, [jobs]);
 
@@ -109,7 +112,7 @@ export function JobDirectory({ workspace, disabled }: { workspace: JobWorkspace;
     return jobs.filter((job) => {
       if (activeCategory !== ALL && activeCategory !== job.category) return false;
       if (education && job.education !== education) return false;
-      if (city && !job.cities.includes(city)) return false;
+      if (city && !jobCities(job).includes(city)) return false;
       const text = [job.title, job.company, job.category, ...job.cities, ...job.majors].join(" ").toLowerCase();
       return terms.every((term) => text.includes(term));
     });
@@ -154,10 +157,11 @@ export function JobDirectory({ workspace, disabled }: { workspace: JobWorkspace;
           {resume && <button type="button" aria-pressed={recommended} onClick={() => reset(RECOMMENDED)}>
             <Sparkles size={15} />{RECOMMENDED}
           </button>}
+          <p className="muted jobs-count-note">全部可匹配 {filters.categories[0]?.[1] ?? 0} 个，其中开放岗位 {filters.openCount} 个。</p>
           {filters.categories.map(([name, count]) => (
             <button type="button" key={name} aria-pressed={name === activeCategory}
               onClick={() => setCategory(name)}>
-              {name}<span className="num">{count}</span>
+              {name === ALL ? `全部可匹配` : name}<span className="num">{count}</span>
             </button>
           ))}
         </div>

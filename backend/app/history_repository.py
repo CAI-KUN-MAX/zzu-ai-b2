@@ -26,17 +26,22 @@ class HistoryRepository:
                   AND EXISTS (SELECT 1 FROM json_each(t.payload,'$.resume_ids') x WHERE x.value=r.id)
                   ORDER BY t.created_at DESC,t.id DESC LIMIT 1) ingest_task_id,
                 NULL round,NULL max_rounds FROM resumes r WHERE {resume_access}""",
-            "job_match": f"""SELECT t.id,'job_match' kind,t.status,t.created_at,t.updated_at,
+            "job_match": f"""SELECT t.id,'job_match' kind,
+                CASE WHEN t.status='succeeded' AND EXISTS (
+                  SELECT 1 FROM json_each(COALESCE(t.result,'[]'))
+                  WHERE json_extract(value,'$.degraded_reason') IN
+                    ('model_failed','item_timeout','batch_timeout')
+                ) THEN 'partial' ELSE t.status END status,t.created_at,t.updated_at,
                 CASE WHEN json_extract(t.payload,'$.recommendation') THEN '岗位推荐'
-                  WHEN json_extract(t.payload,'$.retry_parent_id') IS NOT NULL THEN '单岗位重新分析'
                   ELSE '岗位匹配' END || ' · ' || CASE WHEN json_extract(t.payload,'$.recommendation')
-                    THEN min(COALESCE(json_array_length(t.result),0),8)
+                    THEN COALESCE(json_array_length(t.result),0)
                     ELSE json_array_length(t.payload,'$.jobs') END || ' 个岗位' title,
                 r.id resume_id,r.name resume_name,r.status resume_status,
                 CASE WHEN json_extract(t.payload,'$.recommendation') THEN 'recommend' ELSE 'manual' END mode,
                 NULL ingest_task_id,NULL round,NULL max_rounds
                 FROM tasks t JOIN resumes r ON r.id=json_extract(t.payload,'$.resume_id')
                 WHERE t.kind='job_match' AND t.id IN (SELECT id FROM owned)
+                  AND json_extract(t.payload,'$.retry_parent_id') IS NULL
                   AND COALESCE(json_extract(t.payload,'$.owner'),:owner)=:owner AND {resume_access}""",
             "interview": f"""SELECT i.id,'interview' kind,
                 CASE WHEN json_extract(i.state,'$.status')='active' AND i.expires_at<CAST(strftime('%s','now') AS REAL)
