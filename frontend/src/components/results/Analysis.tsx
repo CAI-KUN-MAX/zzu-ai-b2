@@ -1,7 +1,7 @@
 import { ChevronDown, CircleCheck, CircleDashed, Info } from "lucide-react";
 import type { EmbeddingStatus, JobMatchItem, SkillAssessment } from "../../types";
 import { DimensionBars } from "../report/DimensionBars";
-import { isAnalyzing, isSample, noReportReason, similarityLabel } from "./analysis";
+import { isAnalyzing, isSample, noReportReason, scoreCaption, similarityLabel } from "./analysis";
 
 interface AnalysisProps {
   item: JobMatchItem;
@@ -47,7 +47,7 @@ function ScoreDetails({ item, embedding }: AnalysisProps) {
       <summary>评分说明<ChevronDown size={18} aria-hidden="true" /></summary>
       <div className="match-explanation">
         {weighted && (
-          <p>综合匹配度为 {item.score} 分。诊断分 {item.report?.overall_score} 分仅解释简历证据，不单独作为排序依据。</p>
+          <p>{scoreCaption(item)}为 {item.score} 分。诊断分 {item.report?.overall_score} 分仅解释简历证据，不单独作为排序依据。</p>
         )}
         {isSample(item) && <p>模拟报告仅展示诊断样例，不参与加权。</p>}
         <p>

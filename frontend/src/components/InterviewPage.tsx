@@ -53,7 +53,7 @@ function Welcome({ resumeId, resumeName, resumeStatus, job, interview }: Welcome
       <p className="iv-invitation">围绕这份简历练习 {DEFAULT_MAX_ROUNDS} 轮，每次回答后都有反馈。</p>
       <p className="iv-file"><FileText size={17} /><span>{resumeName}</span></p>
       {resumeStatus === "need_review" && (
-        <p className="iv-warning"><CircleAlert size={17} />解析结果建议人工核对，请先查看解析原文。</p>
+        <p className="iv-warning"><CircleAlert size={17} />如需确认提取内容，请查看解析原文。</p>
       )}
       <ResumeParseViewer resumeId={resumeId} />
       {failure && <p className="iv-error" role="alert">{failure.message}</p>}

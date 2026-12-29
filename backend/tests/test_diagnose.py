@@ -83,11 +83,11 @@ class ParseTests(unittest.TestCase):
         data = valid_data()
         data["highlights"].append({"title": "改写的亮点", "evidence": "精通Python与MySQL", "source": "resume"})
         data["gaps"].append({"title": "改写的要求", "jd_requirement": "精通Kubernetes", "resume_evidence": None,
-                             "suggestion": "补充项目", "rewrite_suggestion": "仅在确有相关经历时补充：【真实项目】",
+                             "suggestion": "补充项目", "rewrite_suggestion": "若确有相关经历，请补充具体项目中的任务和结果。",
                              "severity": "low"})
         data["gaps"].append({"title": "证据对不上", "jd_requirement": "熟悉Kubernetes容器编排",
                              "resume_evidence": "做过K8s", "suggestion": "补充项目",
-                             "rewrite_suggestion": "在【真实项目】中使用 Kubernetes。", "severity": "low"})
+                             "rewrite_suggestion": "若已使用 Kubernetes，请补充项目中的部署与验证结果。", "severity": "low"})
         with self.assertRaises(ValueError):
             module.parse_report(json.dumps(data), PAYLOAD, "id", 0)
         report = module.parse_report(json.dumps(data), PAYLOAD, "id", 0, lenient=True)
@@ -161,7 +161,7 @@ class ParseTests(unittest.TestCase):
         data["summary"] = "候选人缺乏MySQL经验"
         data["gaps"].append({"title": "缺乏MySQL", "jd_requirement": "要求Python和MySQL", "resume_evidence": None,
                              "suggestion": "补充数据库项目",
-                             "rewrite_suggestion": "仅在确有相关经历时补充：【真实数据库项目】", "severity": "high"})
+                             "rewrite_suggestion": "若确有数据库项目经历，请补充表设计和查询结果。", "severity": "high"})
         report = module.parse_report(json.dumps(data), PAYLOAD, "id", 0)
         self.assertEqual([g.jd_requirement for g in report.gaps], ["熟悉Kubernetes容器编排"])
         self.assertNotIn("缺乏MySQL", report.summary)
@@ -177,10 +177,10 @@ class ParseTests(unittest.TestCase):
         data["gaps"] = [
             {"title": "缺乏 React 或 Vue 框架经验", "jd_requirement": "熟练掌握 JavaScript / TypeScript，熟悉 React 或 Vue 任一框架；",
              "resume_evidence": None, "suggestion": "学习 React 或 Vue",
-             "rewrite_suggestion": "仅在确有相关经历时补充：【真实前端项目】", "severity": "high"},
+             "rewrite_suggestion": "若确有前端项目经历，请补充所用框架和页面范围。", "severity": "high"},
             {"title": "缺乏 Kubernetes 经验", "jd_requirement": "熟悉 Kubernetes 容器编排",
              "resume_evidence": None, "suggestion": "补充相关项目",
-             "rewrite_suggestion": "仅在确有相关经历时补充：【真实部署项目】", "severity": "medium"},
+             "rewrite_suggestion": "若确有部署经历，请补充容器环境和验证方式。", "severity": "medium"},
         ]
         report = module.parse_report(json.dumps(data), payload, "id", 0)
         self.assertEqual([gap.title for gap in report.gaps], ["缺乏 Kubernetes 经验"])
@@ -208,8 +208,8 @@ class ParseTests(unittest.TestCase):
             module.parse_report(json.dumps(data), PAYLOAD, "id", 0)
 
         data = valid_data()
-        data["gaps"][0]["rewrite_suggestion"] = "主导大型项目并实现显著增长"
-        with self.assertRaisesRegex(ValueError, "rewrite_suggestion_placeholder_missing"):
+        data["gaps"][0]["rewrite_suggestion"] = "若确有相关经历，请补充【真实项目】中的任务和结果。"
+        with self.assertRaisesRegex(ValueError, "rewrite_suggestion_placeholder_forbidden"):
             module.parse_report(json.dumps(data), PAYLOAD, "id", 0)
 
         payload = PAYLOAD.model_copy(update={"options": {"include_suggestions": False}})

@@ -13,6 +13,8 @@ from datetime import datetime, timezone
 from app import matching, job_embedding, skill_evidence
 from app.diagnosis_service import MAX_TOTAL_CHARS, MIN_CHARS, SYSTEM_PROMPT
 from app.errors import fail, validate_readable_resume
+from app.ingestion import clean_text
+from app.resume_text import clean_resume_record
 from app.hybrid_index import absolute_cosine_score, rrf_fuse
 from app.job_repository import test_ready
 from app.job_schemas import JobMatchRequest
@@ -32,8 +34,21 @@ ITEM_TIMEOUT = 60
 TOTAL_TIMEOUT = 165
 
 
-def ranked(items):
-    return sorted(items, key=lambda item: (item.get("degraded_reason") == "not_selected", -item["score"], item["job_id"]))
+def ranked(items, *, freeze=False):
+    if freeze:
+        ordered = sorted(items, key=lambda item: (item.get("rank_index", 10**6), item["job_id"]))
+    else:
+        ordered = sorted(items, key=lambda item: (item.get("degraded_reason") == "not_selected", -item["score"], item["job_id"]))
+    for item in ordered:
+        item.setdefault("score_kind", "final" if item.get("analysis_status") == "succeeded" else "estimated")
+    return ordered
+
+
+def freeze_rank(items):
+    ordered = ranked(items)
+    for index, item in enumerate(ordered):
+        item["rank_index"] = index
+    return ordered
 
 
 # Explicit labelled intentions only. Other fields are not interpreted as preferences.
@@ -206,7 +221,8 @@ def base_scores(resume, jobs, recommendation=False):
         item.pop("resume_id")
         item.pop("name")
         item.update(rule_score=item["stage1_score"], embedding_similarity=None)
-        item.update(job_id=job["job_id"], title=job["title"], analysis_status="pending", degraded_reason=None)
+        item.update(job_id=job["job_id"], title=job["title"], analysis_status="pending", degraded_reason=None,
+                    score_kind="estimated")
         items.append(item)
     return ranked(items)
 
@@ -218,8 +234,15 @@ def add_skill_assessments(items, resume, jobs_by_id):
 
 
 def readable_resume(repository, identifier):
+    row = repository.resume(identifier)
+    store = getattr(repository, "store", None)
+    row = clean_resume_record(row, store)
+    if row and row.get("text"):
+        row = dict(row)
+        row["text"] = clean_text(row["text"])
+        row["chars"] = len(row["text"])
     return validate_readable_resume(
-        repository.resume(identifier),
+        row,
         not_resume_message="文件内容不是可用于岗位匹配的简历，请重新上传",
     )
 
@@ -258,35 +281,76 @@ def apply_lightweight_recommendation_ranking(items, resume_text, bm25_index):
     return ranked(items)
 
 
-def apply_campus_preference(items, resume_text, jobs_by_id):
-    """Keep entry/campus roles ahead of master-only or senior openings for student resumes."""
+CAMPUS_YEARS = re.compile(r"(?:[3-9]|1\d)\s*年|[三四五六七八九十]\s*年")
+SOCIAL_HINT = re.compile(r"社招|社会招聘|资深|高级|专家")
+JAVA_HINT = re.compile(r"Java|后端|后台开发|服务端", re.I)
+
+
+def resume_is_campus(resume_text):
     resume_ranks = [rank for rank, pattern in matching._EDUCATION_PATTERNS if pattern.search(resume_text)]
     resume_edu = max(resume_ranks) if resume_ranks else 3
-    campus = bool(CAMPUS_HINT.search(resume_text) or resume_edu <= 3)
+    campus = bool(CAMPUS_HINT.search(resume_text) or re.search(r"202[5-8]\s*届", resume_text) or resume_edu <= 3)
+    return campus, resume_edu
+
+
+def eligible_recommendation(resume_text, job):
+    campus, resume_edu = resume_is_campus(resume_text)
+    if not campus:
+        return True
+    required = matching.EDUCATION_RANK.get(job.get("education"), 0)
+    requirement = f"{job.get('education_requirement') or ''} {job.get('jd_text') or ''}"
+    if required and resume_edu and required - resume_edu >= 1:
+        return False
+    if resume_edu <= 3 and re.search(r"硕士|研究生|博士", job.get("education_requirement") or "") and "本科" not in (job.get("education_requirement") or ""):
+        return False
+    title = job.get("title") or ""
+    blob = f"{title} {job.get('jd_text') or ''}"
+    if SENIOR_TITLE.search(title) or SOCIAL_HINT.search(title) or CAMPUS_YEARS.search(blob[:160]):
+        return False
+    if re.search(r"硕士及以上|仅限硕士|硕士以上", requirement) and resume_edu <= 3:
+        return False
+    return True
+
+
+def apply_campus_preference(items, resume_text, jobs_by_id):
+    """Keep entry/campus roles ahead of master-only or senior openings for student resumes."""
+    campus, resume_edu = resume_is_campus(resume_text)
     if not campus:
         return items
+    kept = []
+    java_resume = bool(re.search(r"Java", resume_text))
     for item in items:
         job = jobs_by_id.get(item["job_id"]) or {}
-        penalty = 0
-        required = matching.EDUCATION_RANK.get(job.get("education"), 0)
-        if required and resume_edu and required - resume_edu >= 1:
-            penalty += 18
-        title = f"{job.get('title', '')} {job.get('jd_text', '')[:80]}"
-        if SENIOR_TITLE.search(job.get("title") or "") or YEARS_REQUIRED.search(title):
-            penalty += 12
-        if penalty:
-            score = max(0, item["score"] - penalty)
+        if not eligible_recommendation(resume_text, job):
+            continue
+        bonus = 0
+        if java_resume and JAVA_HINT.search(f"{job.get('title', '')} {job.get('jd_text', '')[:120]}"):
+            bonus = 8
+        if bonus:
+            score = min(100, item["score"] + bonus)
             item["score"] = score
-            item["stage1_score"] = min(item.get("stage1_score", score), score)
+            item["stage1_score"] = score
             item.update(matching.level_fields(score))
-    return ranked(items)
+        kept.append(item)
+    return ranked(kept) if kept else ranked(items)
 
 
-def public_match_reason(item, job):
+def resume_reason_fact(resume_text):
+    for line in (resume_text or "").splitlines():
+        if re.search(r"实习|项目|320\s*ms|45\s*ms|40\+", line) and len(line.strip()) >= 8:
+            return line.strip()[:42]
+    return ""
+
+
+def public_match_reason(item, job, resume_text=""):
     matched = [term for term in (item.get("matched") or []) if term][:3]
     title = (job or {}).get("title") or item.get("title") or "该岗位"
     skills = "、".join(matched) if matched else "现有经历"
-    return f"{title} 与简历中的{skills}较为契合，综合匹配度为 {item['score']} 分。"
+    fact = resume_reason_fact(resume_text)
+    label = "综合匹配度" if item.get("score_kind") == "final" else "预估分"
+    if fact:
+        return f"{title} 与简历中的{skills}及「{fact}」较为契合，{label}为 {item['score']} 分。"
+    return f"{title} 与简历中的{skills}较为契合，{label}为 {item['score']} 分。"
 
 
 class JobMatchService:
@@ -360,6 +424,9 @@ class JobMatchService:
             job_dict_fn(job.job_id) if (job_dict_fn and hasattr(job, "job_id")) else job.model_dump(mode="json")
             for job in candidates
         ]
+        jobs = [job for job in jobs if eligible_recommendation(row["text"], job)]
+        if not jobs:
+            fail(404, "NO_RECOMMENDABLE_JOBS", "没有符合意向的岗位，请调整筛选条件")
         scored = await asyncio.to_thread(base_scores, dict(id=row["id"], name="", text=row["text"]), jobs, True)
         selected_ids = [item["job_id"] for item in scored[:RECOMMENDATION_RECALL_LIMIT]]
         if len(scored) > RECOMMENDATION_RECALL_LIMIT and os.getenv("HYBRID_RECALL_ENABLED", "true").lower() == "true":
@@ -530,6 +597,7 @@ class JobMatchService:
                     self.repository.update(identifier, payload=payload)
                     if snapshot.get("recommendation_result_limit"):
                         items = items[:snapshot["recommendation_result_limit"]]
+                    items = freeze_rank(items)
                     await asyncio.to_thread(add_skill_assessments, items, row["text"], jobs_by_id)
                     by_id = jobs_by_id
                     top_k = snapshot["top_k"]
@@ -537,7 +605,7 @@ class JobMatchService:
                     for item in items[top_k:]:
                         item.update(analysis_status="degraded", degraded_reason="not_selected" if top_k else "ai_disabled")
                         if snapshot.get("recommendation") and not item.get("reason"):
-                            item["reason"] = public_match_reason(item, jobs_by_id.get(item["job_id"]))
+                            item["reason"] = public_match_reason(item, jobs_by_id.get(item["job_id"]), row["text"])
                     if selected:
                         payload = {**json.loads(self.repository.task(identifier)["payload"]),
                                    "analysis_started_at": datetime.now(timezone.utc).isoformat()}
@@ -556,7 +624,7 @@ class JobMatchService:
                         item["analysis_started_at"] = datetime.now(timezone.utc).isoformat()
                         item["analysis_error"] = None
                         item["analysis_status"] = "running"
-                        self.repository.update(identifier, result=ranked(items))
+                        self.repository.update(identifier, result=ranked(items, freeze=True))
                         try:
                             if min(len(text.strip()), len(jd.strip())) < MIN_CHARS:
                                 reason = "input_too_short"
@@ -582,8 +650,9 @@ class JobMatchService:
                                         f"依据简历原文与岗位要求分析，综合匹配度为 {score} 分；"
                                         "技能证据请结合原文核对。"
                                     )
-                                    item.update(score=score, **matching.level_fields(score), degraded=False,
-                                                reason=public_match_reason({**item, "score": score}, by_id.get(item["job_id"])),
+                                    item.update(score=score, score_kind="final", **matching.level_fields(score), degraded=False,
+                                                reason=public_match_reason({**item, "score": score, "score_kind": "final"},
+                                                                           by_id.get(item["job_id"]), text),
                                                 report=report.model_dump(),
                                                 analysis_status="succeeded")
                         except asyncio.CancelledError:
@@ -612,7 +681,7 @@ class JobMatchService:
                                 logger.warning("job analysis timeout task_id=%s job_id=%s reason=%s",
                                                identifier, item["job_id"], reason)
                         completed += 1
-                        self.repository.update(identifier, result=ranked(items),
+                        self.repository.update(identifier, result=ranked(items, freeze=True),
                                                stage=f"深度分析 {completed}/{len(selected)}",
                                                progress=25 + int(70 * completed / max(1, len(selected))))
 
@@ -626,27 +695,27 @@ class JobMatchService:
                     return
                 finish_unresolved(items, "timeout")
                 self.repository.update(identifier, status="failed", stage="深度分析超时",
-                                       result=ranked(items),
+                                       result=ranked(items, freeze=True),
                                        error={"code": "JOB_MATCH_TIMEOUT", "message": "岗位深度分析超时，请重试"})
                 return
             except asyncio.CancelledError:
                 finish_unresolved(items, "service_unavailable")
                 self.repository.update(identifier, status="failed", stage="任务已中断",
-                                       result=ranked(items),
+                                       result=ranked(items, freeze=True),
                                        error={"code": "TASK_INTERRUPTED", "message": "服务重启，任务已中断，请重试"})
                 raise
             except Exception as exc:
                 finish_unresolved(items, "unknown")
                 logger.error("job match failed task_id=%s category=%s", identifier, type(exc).__name__)
                 self.repository.update(identifier, status="failed", stage="岗位匹配失败",
-                                       result=ranked(items),
+                                       result=ranked(items, freeze=True),
                                        error={"code": "JOB_MATCH_FAILED", "message": "岗位匹配暂时失败，请重试"})
                 return
             self.repository.update(identifier, status="succeeded", stage="岗位匹配完成", progress=100,
-                                   result=ranked(items), error=None)
+                                   result=ranked(items, freeze=True), error=None)
             if snapshot.get("retry_parent_id") and items:
                 parent = self.repository.task(snapshot["retry_parent_id"])
                 if parent and parent["status"] in {"running", "succeeded", "failed"}:
                     previous = json.loads(parent["result"] or "[]")
                     merged = [items[0] if i["job_id"] == items[0]["job_id"] else i for i in previous]
-                    self.repository.update(snapshot["retry_parent_id"], result=ranked(merged))
+                    self.repository.update(snapshot["retry_parent_id"], result=ranked(merged, freeze=True))

@@ -10,6 +10,7 @@ SKILLS = {
     "Java": ("Java",), "JavaScript": ("JavaScript",), "TypeScript": ("TypeScript",),
     "Python": ("Python",), "Go": ("Go", "Golang"), "C++": ("C++",), "C#": ("C#",),
     "Spring Boot": ("Spring Boot", "SpringBoot", "Springboot"),
+    "Spring MVC": ("Spring MVC", "SpringMVC", "Springmvc"),
     "MyBatis": ("MyBatis",), "MySQL": ("MySQL",), "Redis": ("Redis",),
     "RabbitMQ": ("RabbitMQ",), "Docker": ("Docker",), "Kubernetes": ("Kubernetes", "K8s"),
     "React": ("React", "React.js", "ReactJS"), "Vue": ("Vue", "Vue.js", "VueJS"), "FastAPI": ("FastAPI",),
@@ -26,6 +27,8 @@ SKILLS = {
 SENTENCE = re.compile(r"[^\n。；;！？!?]+")
 SECTION_END = re.compile(r"^\s*(?:专业技能|技能清单|教育经历|自我评价|获奖经历|个人信息)\s*[:：]?\s*$")
 PROJECT_SECTION = re.compile(r"^\s*(?:项目经历|实习经历|工作经历|项目经验|实习经验)\s*[:：]?\s*$")
+CONTACT_LINE = re.compile(r"(?:邮箱|电话|手机|微信|QQ|姓名)\s*[:：]|[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|\b1[3-9]\d{9}\b")
+QUANTIFIED = re.compile(r"\d+\s*(?:ms|%|个|次)|320\s*ms|45\s*ms|40\+")
 PRACTICE = re.compile(r"使用|采用|运用|基于|利用|负责|参与|开展|进行|搭建|开发|设计|实现|部署|优化|构建|完成|used|built|developed|implemented|deployed|conducted", re.I)
 TASK = re.compile(r"项目|系统|服务|平台|接口|功能|模块|数据|数据库|应用|实验|测试|分析|报告|流程|访谈|研究|原型|交互|洞察|project|service|application|system|feature|data|test|interview|research|prototype", re.I)
 NEGATION = re.compile(r"没有|缺乏|缺少|不会|未使用|未接触|未掌握|不熟悉|不掌握|无相关|无经验|尚未|不了解|没有实践|无实践|not\s+(?:used|experienced|familiar)|no\s+experience", re.I)
@@ -78,9 +81,11 @@ def observations(resume, jd):
             in_project = True
         elif SECTION_END.match(line):
             in_project = False
+        if CONTACT_LINE.search(line):
+            continue
         for match in SENTENCE.finditer(line):
             part = match.group().strip()
-            if part:
+            if part and not CONTACT_LINE.search(part):
                 parts.append((part, in_project))
     result = []
     for name in SKILLS:
@@ -122,12 +127,32 @@ def observations(resume, jd):
     return result
 
 
+def rewrite_from_evidence(name, evidence, resume_bits):
+    if evidence:
+        return f"可改写为：{evidence.rstrip('。.')}。"
+    hint = resume_bits[0] if resume_bits else "已有项目或实习"
+    return (f"若确有相关经历，请把「{hint}」中的任务、做法和结果写成完整句子，"
+            f"并补充你在 {name} 上的具体操作；没有这类经历时请据实说明需要补充的事实，不要编造。")
+
+
+def resume_fact_bits(skills):
+    bits = []
+    for skill in skills:
+        for piece in skill.get("resume_evidence") or []:
+            if piece not in bits:
+                bits.append(piece)
+        if skill.get("demonstrated_evidence") and skill["demonstrated_evidence"] not in bits:
+            bits.append(skill["demonstrated_evidence"])
+    return bits
+
+
 def reconcile_job_report(report, skills):
     """Regenerate skill-specific cards from source observations, keeping other cards."""
     report = report.model_copy(deep=True)
     def refers(text):
         return any(mentions(text, skill["skill_name"]) for skill in skills)
 
+    facts = resume_fact_bits(skills)
     report.highlights = [h for h in report.highlights if not refers(h.title)]
     # A JD quotation can contain several unrelated requirements. Keep an
     # education or experience gap merely quoting such a sentence unless its
@@ -135,6 +160,7 @@ def reconcile_job_report(report, skills):
     report.gaps = [g for g in report.gaps if not refers(g.title)]
     for skill in skills:
         name, status = skill["skill_name"], skill["evidence_status"]
+        evidence = skill["resume_evidence"][0] if skill["resume_evidence"] else None
         if status == "demonstrated":
             # Choose a practical sentence, not an earlier bare mention.
             report.highlights.append(Highlight(title=skill["assessment"], evidence=skill["demonstrated_evidence"], source="resume"))
@@ -147,10 +173,14 @@ def reconcile_job_report(report, skills):
                 suggestion = (f"先核对自己对 {name} 的掌握情况；如需补基础，可先{exercise}，"
                               "再对照岗位要求确认下一步。")
             report.gaps.append(Gap(title=skill["assessment"], jd_requirement=skill["jd_evidence"],
-                                   resume_evidence=skill["resume_evidence"][0] if skill["resume_evidence"] else None,
+                                   resume_evidence=evidence,
                                    suggestion=suggestion,
-                                   rewrite_suggestion=f"仅在确有相关经历时补充：使用 {name} 完成【真实任务】，取得【真实成果】。",
+                                   rewrite_suggestion=rewrite_from_evidence(name, evidence, facts),
                                    severity="medium"))
+    quantified = [piece for piece in facts if QUANTIFIED.search(piece) or "实习" in piece]
+    for piece in quantified[:2]:
+        if not any(piece == item.evidence for item in report.highlights):
+            report.highlights.append(Highlight(title="简历中的具体成果", evidence=piece[:80], source="resume"))
     if skills:
         report.summary = (f"依据简历原文与岗位要求分析，诊断分为 {report.overall_score} 分；"
                           "技能证据请结合原文核对。")
@@ -165,7 +195,7 @@ def validate_job_report(report, skills):
     """Fail closed when a remaining gap directly denies a demonstrated skill."""
     denial = re.compile(r"缺乏|缺少|欠缺|缺失|未体现|未掌握|不会|没有|无经验|不具备|不足|lack|missing|no experience", re.I)
     for skill in skills:
-        if skill["evidence_status"] != "demonstrated":
+        if skill["evidence_status"] not in {"demonstrated", "mentioned_only"}:
             continue
         for gap in report.gaps:
             # JD and resume quotations are evidence, not the model's judgment.

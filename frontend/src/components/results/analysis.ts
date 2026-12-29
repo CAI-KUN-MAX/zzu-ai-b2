@@ -38,6 +38,11 @@ export function isAnalyzing(item: JobMatchItem) {
   return item.analysis_status === "pending" || item.analysis_status === "running";
 }
 
+export function scoreCaption(item: Pick<JobMatchItem, "score_kind" | "analysis_status">) {
+  if (item.score_kind === "final" || item.analysis_status === "succeeded") return "综合匹配度";
+  return "预估分";
+}
+
 export function isSample(item: JobMatchItem) {
   return item.degraded_reason === "mock_report" || item.report?.meta?.mode === "mock";
 }

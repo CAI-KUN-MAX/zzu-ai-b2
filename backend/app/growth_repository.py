@@ -25,7 +25,7 @@ class GrowthRepository:
             rows = db.execute("SELECT i.* FROM interviews i LEFT JOIN tasks t ON t.id='growth-report:' || i.id "
                               "WHERE json_extract(i.state,'$.status')='completed' "
                               "AND json_extract(i.state,'$.deep_report_auto')=1 AND (t.id IS NULL OR "
-                              "(t.kind='growth_report' AND json_extract(t.payload,'$.status')='running' "
+                              "(t.kind='growth_report' AND json_extract(t.payload,'$.status') IN ('queued','running') "
                               "AND COALESCE(json_extract(t.payload,'$.lease_until'),0)<=?))", (time.time(),)).fetchall()
         return [dict(row) for row in rows]
 
@@ -40,7 +40,7 @@ class GrowthRepository:
         if not row:
             return None
         payload = json.loads(row["payload"])
-        if payload["status"] == "running" and payload.get("lease_until", 0) <= time.time():
+        if payload["status"] in {"queued", "running"} and payload.get("lease_until", 0) <= time.time():
             payload["status"] = "failed"
             payload["error"] = "生成中断或超时，请重试"
         return {"status": payload["status"], "report": json.loads(row["result"]) if row["result"] else None,
@@ -56,11 +56,11 @@ class GrowthRepository:
                 if row["kind"] != "growth_report":
                     raise ValueError("task identifier conflict")
                 state = json.loads(row["payload"])
-                if automatic and state["status"] != "running":
+                if automatic and state["status"] not in {"queued", "running"}:
                     return None
-                if row["result"] or (state["status"] == "running" and state.get("lease_until", 0) > timestamp):
+                if row["result"] or (state["status"] in {"queued", "running"} and state.get("lease_until", 0) > timestamp):
                     return None
-            state = {"status": "running", "lease_until": timestamp + LEASE_SECONDS, "token": token}
+            state = {"status": "queued", "lease_until": timestamp + LEASE_SECONDS, "token": token}
             if row:
                 db.execute("UPDATE tasks SET payload=?,error=NULL,updated_at=? WHERE id=?",
                            (json.dumps(state), now(), key))
@@ -68,6 +68,21 @@ class GrowthRepository:
                 db.execute("INSERT INTO tasks (id,kind,status,payload,created_at,updated_at) VALUES (?,?,'succeeded',?,?,?)",
                            (key, "growth_report", json.dumps(state), now(), now()))
         return token
+
+    def mark_running(self, interview_id, token):
+        key = self.key(interview_id)
+        with self.store.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT payload FROM tasks WHERE id=? AND kind='growth_report'", (key,)).fetchone()
+            if not row:
+                return False
+            state = json.loads(row["payload"])
+            if state.get("token") != token:
+                return False
+            state["status"] = "running"
+            db.execute("UPDATE tasks SET payload=?,updated_at=? WHERE id=?",
+                       (json.dumps(state), now(), key))
+        return True
 
     def finish(self, interview_id, token, report=None, error=None):
         key = self.key(interview_id)

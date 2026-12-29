@@ -9,7 +9,7 @@ export interface DeepReport {
   rounds: { round: number; question: string; answer: string; analysis: string; example: string; rationale: string }[];
 }
 export interface ReportState { interview_id: string; status: "not_started" | "running" | "queued" | "succeeded" | "failed"; report: DeepReport | null; error: string | null }
-export interface Overview { interview_count: number; reports: { interview_id: string; created_at: string; title: string; report: DeepReport }[]; goal: string; achievements: string[]; latest_score: number | null; latest_change: number | null }
+export interface Overview { interview_count: number; reports: { interview_id: string; created_at: string; title: string; report: DeepReport }[]; goal: string; achievements: string[]; latest_score: number | null; latest_change: number | null; latest_interview_id?: string | null }
 export interface Practice { id: string; interview_id: string; dimension: DimensionName; question: string; answer: string | null; feedback: { feedback: string; improvements: string[] } | null; created_at: string }
 
 const base = (id: string) => `/api/interviews/${encodeURIComponent(id)}`;

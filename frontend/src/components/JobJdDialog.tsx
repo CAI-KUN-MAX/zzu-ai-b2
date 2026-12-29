@@ -54,7 +54,7 @@ export function JobFacts({ job }: { job: Job }) {
             {job.verification_note && <span>{job.verification_note}</span>}
           </>
         )}
-        {job.application_status !== "open" && (
+        {job.application_status !== "open" && !(job.verification_note || "").includes(job.application_status === "closed" ? "招聘已结束" : "投递状态待核验") && (
           <strong>{job.application_status === "closed" ? "招聘已结束。" : "投递状态待核验，仅供匹配参考。"}</strong>
         )}
       </div>

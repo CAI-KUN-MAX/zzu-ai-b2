@@ -89,6 +89,8 @@ class JobMatchItem(Contract):
     degraded_reason: Literal["ai_disabled", "not_selected", "input_too_short", "input_too_long",
                              "model_failed", "item_timeout", "batch_timeout", "mock_report"] | None
     analysis_status: Literal["pending", "running", "succeeded", "degraded"]
+    score_kind: Literal["estimated", "final"] = "estimated"
+    rank_index: int | None = Field(default=None, ge=0)
     analysis_started_at: datetime | None = None
     analysis_finished_at: datetime | None = None
     analysis_elapsed_ms: int | None = Field(default=None, ge=0)

@@ -129,6 +129,35 @@ def contains_plan(context):
     return bool(re.search(r"我会|我将|计划|打算|准备|建议", context.get("answer", "")))
 
 
+OFF_TOPIC_HINT = re.compile(r"篮球|天气|散步|晒太阳|炒鸡蛋|鸡蛋|做饭|烹饪|晚饭|午饭")
+ON_TOPIC_HINT = re.compile(r"项目|开发|接口|Java|Spring|代码|测试|实习|系统|服务|数据库|前端|后端|Vue|订单")
+
+
+def is_off_topic(answer, question, jd, resume):
+    text = answer or ""
+    return bool(OFF_TOPIC_HINT.search(text) and not ON_TOPIC_HINT.search(text))
+
+
+def planned_followup(context):
+    resume = context.get("resume") or ""
+    jd = context.get("jd") or ""
+    asked = {turn["question"]["text"] for turn in context.get("history") or []}
+    options = evidence_options({**context, "answer": ""})
+    resume_opts = [(ref, opt) for ref, opt in options.items() if opt["source"] == "resume"]
+    jd_opts = [(ref, opt) for ref, opt in options.items() if opt["source"] == "jd"]
+    pool = resume_opts or jd_opts
+    for reference, option in pool:
+        quote = option["quote"]
+        if OFF_TOPIC_HINT.search(quote):
+            continue
+        text = f"回到岗位主线：请结合“{quote}”，说明你在相关项目或实习中的具体做法和验证方式？"
+        if text not in asked:
+            return QuestionDraft(text=text, focus="岗位与简历主线", evidence_refs=[reference])
+    fallback = "请回到当前岗位要求，结合简历中的项目或实习说明你的具体做法。"
+    reference = (resume_opts or jd_opts or [("j0", {"quote": jd[:12] or "岗位要求"})])[0][0]
+    return QuestionDraft(text=fallback, focus="岗位与简历主线", evidence_refs=[reference] if reference in options or True else ["j0"])
+
+
 def hypothetical_answer(context):
     answer = context.get("answer", "")
     return bool(contains_plan(context) and
@@ -637,7 +666,25 @@ class InterviewService:
             history = [dict(question=turn["question"], answer=turn["answer"]) for turn in state["turns"]]
             history.append(dict(question=state["question"], answer=answer))
             context = dict(action="answer", round=state["round"], resume=row["resume_text"],
-                           jd=row["jd_text"], history=history, answer=answer)
+                           jd=row["jd_text"], history=history, answer=answer,
+                           question=state["question"])
+            off_topic = is_off_topic(answer, state["question"]["text"], row["jd_text"], row["resume_text"])
+            if off_topic:
+                follow = planned_followup(context) if state["round"] < MAX_ROUNDS else None
+                feedback = dict(
+                    strengths=[],
+                    improvements=["刚才的回答偏离了当前面试题，请重新围绕岗位或简历中的项目作答。"],
+                    reference_points=[f"请回到原题：{state['question']['text'][:40]}", "说明与岗位相关的技术做法、取舍和验证方式。"],
+                )
+                next_question = dict(id=state["question"]["id"], text=state["question"]["text"],
+                                     focus=state["question"].get("focus") or "请重新回答当前题", source="fallback")
+                result = InterviewAnswerResult(interview_id=identifier, status="active",
+                                               round=state["round"], feedback=feedback,
+                                               next_question=next_question).model_dump()
+                state["off_topic_prompt"] = True
+                with self.store.connect() as db:
+                    db.execute("UPDATE interviews SET state=? WHERE id=?", (json.dumps(state, ensure_ascii=False), identifier))
+                return result
             draft, source = await self.generate(context, request_id)
             if row["expires_at"] <= time.time():
                 fail(410, "INTERVIEW_EXPIRED", "面试会话已过期，请重新开始")

@@ -49,8 +49,11 @@ KNOWN_CITIES = tuple(sorted({
 INTERNAL_NOTE_MARKERS = (
     "Scrapling", "scrapling", "application_url保留null", "application_url 保留 null",
     "Moka 公开 API", "Moka公开API", "正式导入前需人工确认", "保守降级为 unverified",
-    "保守降级", "status=open", "巡检源链接暂不可达",
+    "保守降级", "status=open", "巡检源链接暂不可达", "重新读取官方", "Status=1",
+    "用户于2026-", "系统未独立复核", "系统未逐条核实", "原记录：", "要求标记为open",
 )
+_LEADING_PUNCT = re.compile(r"^[\s:：;；,，]+")
+_EDU_PREFIX = re.compile(r"^官方结构化学历\s*[:：]\s*")
 
 PUBLIC_NOTE = {
     "open": "已根据公开招聘信息核验，投递前请以招聘方页面为准。",
@@ -109,15 +112,25 @@ def sanitize_verification_note(note: str, status: str | None = None) -> str:
 
 
 def sanitize_jd_text(text: str) -> str:
-    if not text or not _looks_internal(text):
-        return text
     lines = []
-    for line in text.splitlines():
+    for line in (text or "").splitlines():
         if _looks_internal(line):
             continue
-        lines.append(line)
+        cleaned = _LEADING_PUNCT.sub("", line).rstrip()
+        lines.append(cleaned)
     cleaned = "\n".join(lines).strip()
-    return cleaned if len(cleaned) >= 30 else text
+    cleaned = _LEADING_PUNCT.sub("", cleaned)
+    if not text:
+        return text
+    if _looks_internal(text) and len(cleaned) < 30:
+        return _LEADING_PUNCT.sub("", text).strip()
+    return cleaned or text
+
+
+def sanitize_education_requirement(text: str) -> str:
+    value = _EDU_PREFIX.sub("", (text or "").strip())
+    value = _LEADING_PUNCT.sub("", value).strip()
+    return value or (text or "").strip()
 
 
 def sanitize_job_dict(job: dict) -> dict:
@@ -126,4 +139,6 @@ def sanitize_job_dict(job: dict) -> dict:
     data["verification_note"] = sanitize_verification_note(
         data.get("verification_note") or "", data.get("application_status"))
     data["jd_text"] = sanitize_jd_text(data.get("jd_text") or "")
+    if "education_requirement" in data:
+        data["education_requirement"] = sanitize_education_requirement(data.get("education_requirement") or "")
     return data

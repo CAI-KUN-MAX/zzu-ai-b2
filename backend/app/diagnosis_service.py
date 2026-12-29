@@ -64,10 +64,10 @@ resume_evidence 不得填写“未提及”“无相关经验”等说明文字�
 未体现某项经历不代表不具备。每条建议应结合岗位要求给出最小可动手的一步和完成后可检查的结果；仅提及但实践不明时，先引导梳理真实实践证据，未体现时可建议入门练习，但不得断定候选人不会或建议编造经历。
 对每项技能区分：明确实践、仅提及但实践不明、JD 要求但简历未体现、存在冲突或无法确认。
 综合简历中所有相关原文；仅列关键词不是实践证据，未体现不等于不会。优势、缺口、建议及总结必须采用同一证据判断。
-用户消息中的 skill_observations 是有限规则提取的候选线索，并非事实结论；需核对完整原文，不能只凭关键词认定实践或熟练程度。
+用户消息中的 skill_observations 是规则命中的技能及原文证据，属于硬约束：状态为 demonstrated 或 mentioned_only 的技能及其同义写法，不得写入缺失、未体现或缺口标题。
 每个缺口还要给 rewrite_suggestion，作为可放进简历的改写建议：
-- resume_evidence 有值时，只能改写这段已有证据，不得新增原文没有的项目、职责、技术或数字；
-- resume_evidence 为 null 时，只能给带【项目名称】【真实成果】等占位符的条件模板，并明确“仅在确有相关经历时补充”，不得写成候选人已经做过；
+- resume_evidence 有值时，只能改写这段已有证据，写成可直接复制的完整句子，不得新增原文没有的项目、职责、技术或数字；
+- resume_evidence 为 null 时，说明建议用户补充哪类真实信息，写成完整句子，不得输出【真实任务】【真实成果】【真实项目】等占位符，也不得写成候选人已经做过；
 - 不要用“精通”“主导”等更强表述替换原文较弱的掌握程度。
 没有亮点或缺口时允许对应数组为空，不要为凑数量编造。
 四个维度必须完整唯一，分数是 0–100 整数，权重固定如下。每个维度按以下档位独立评分：
@@ -98,7 +98,7 @@ resume_evidence 不得填写“未提及”“无相关经验”等说明文字�
 - evidence、jd_requirement、resume_evidence 只摘录最核心的连续短句（30 字以内，仍须逐字复制）。
 title、suggestion、summary 使用用户消息中 output_language 指定的语言，与简历原文语言无关；evidence 等原文引用保持原样。
 非空亮点格式：{"title":"标题","evidence":"原文片段"}。
-非空缺口格式：{"title":"标题","jd_requirement":"JD原文","resume_evidence":null,"suggestion":"具体建议","rewrite_suggestion":"仅在确有相关经历时补充：使用【技术】完成【真实任务】，取得【真实成果】","severity":"high"}。
+非空缺口格式：{"title":"标题","jd_requirement":"JD原文","resume_evidence":null,"suggestion":"具体建议","rewrite_suggestion":"若确有相关经历，请补充具体项目中的任务、做法和可核实结果；没有这类经历时请据实说明需要补充的事实。","severity":"high"}。
 severity 只能是 high、medium 或 low。
 """
 
@@ -219,8 +219,8 @@ def quoted_from(source, quote):
 def safe_rewrite_prompt(payload):
     """Presentation fallback only; never invent experience when a rewrite is malformed."""
     if (payload.options or {}).get("language") == "en-US":
-        return "Only if you have relevant experience, add 【actual tasks】 and 【verifiable results】 from 【a real project】; do not invent experience."
-    return "仅在确有相关经历时补充：在【真实项目】中完成【实际任务】，说明【本人职责】和【可核实成果】；请勿编造经历。"
+        return "If you have relevant experience, rewrite it as a complete sentence with the real task and result; otherwise state which facts are missing. Do not invent experience."
+    return "若确有相关经历，请把真实任务、做法和结果写成完整句子；没有这类经历时请说明需要补充的事实，不要编造经历。"
 
 
 def parse_report(content, payload, request_id, elapsed_ms, lenient=False, repair_presentation=False):
@@ -301,12 +301,12 @@ def parse_report(content, payload, request_id, elapsed_ms, lenient=False, repair
             # On the repair attempt substitute a conditional editing prompt only;
             # all scores, source quotations and evidence checks remain unchanged.
             if (lenient or repair_presentation) and (not gap.rewrite_suggestion.strip() or
-                            (gap.resume_evidence is None and not REWRITE_PLACEHOLDER.search(gap.rewrite_suggestion))):
+                            REWRITE_PLACEHOLDER.search(gap.rewrite_suggestion)):
                 gap.rewrite_suggestion = safe_rewrite_prompt(payload)
             if not gap.rewrite_suggestion.strip():
                 raise ValueError("rewrite_suggestion_missing")
-            if gap.resume_evidence is None and not REWRITE_PLACEHOLDER.search(gap.rewrite_suggestion):
-                raise ValueError("rewrite_suggestion_placeholder_missing")
+            if REWRITE_PLACEHOLDER.search(gap.rewrite_suggestion):
+                raise ValueError("rewrite_suggestion_placeholder_forbidden")
             texts.append(gap.rewrite_suggestion)
         if not quoted_from(payload.jd_text, gap.jd_requirement):
             raise ValueError("证据必须逐字复制对应原文的连续片段，不得改写、拼接或使用未提及等说明；没有简历证据时 resume_evidence 必须填 null")
