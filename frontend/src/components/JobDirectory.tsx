@@ -42,9 +42,11 @@ function JobSkeleton() {
   );
 }
 
-function JobRow({ job, reason, active, disabled, onToggle, onDetail }: {
+function JobRow({ job, reason, score, scoreKind, active, disabled, onToggle, onDetail }: {
   job: Job;
   reason?: string;
+  score?: number;
+  scoreKind?: "estimated" | "final";
   active: boolean;
   disabled: boolean;
   onToggle: () => void;
@@ -64,6 +66,7 @@ function JobRow({ job, reason, active, disabled, onToggle, onDetail }: {
             {job.application_status === "unverified" && <b> · 待核验</b>}
           </span>
           {reason && <span className="job-reason">{reason}</span>}
+          {typeof score === "number" && <span className="job-reason">{scoreKind === "final" ? "综合匹配度" : "预估分"} {score}</span>}
         </span>
         <span aria-hidden="true" className="job-check"><Check size={15} /></span>
       </button>
@@ -153,17 +156,20 @@ export function JobDirectory({ workspace, disabled }: { workspace: JobWorkspace;
           <FilterSelect label="学历" options={filters.degrees} value={education}
             onChange={(value) => startFilter(setEducation, value)} />
         </div>
-        <div className="jobs-categories" role="group" aria-label="专业类别">
-          {resume && <button type="button" aria-pressed={recommended} onClick={() => reset(RECOMMENDED)}>
-            <Sparkles size={15} />{RECOMMENDED}
-          </button>}
-          <p className="muted jobs-count-note">全部可匹配 {filters.categories[0]?.[1] ?? 0} 个，其中开放岗位 {filters.openCount} 个。</p>
-          {filters.categories.map(([name, count]) => (
-            <button type="button" key={name} aria-pressed={name === activeCategory}
-              onClick={() => setCategory(name)}>
-              {name === ALL ? `全部可匹配` : name}<span className="num">{count}</span>
-            </button>
-          ))}
+        <p className="muted jobs-count-note">全部可匹配 {filters.categories[0]?.[1] ?? 0} 个，其中开放岗位 {filters.openCount} 个。</p>
+        <div className="jobs-categories-wrap">
+          <div className="jobs-categories" role="group" aria-label="专业类别">
+            {resume && <button type="button" aria-pressed={recommended} onClick={() => reset(RECOMMENDED)}>
+              <Sparkles size={15} />{RECOMMENDED}
+            </button>}
+            {filters.categories.map(([name, count]) => (
+              <button type="button" key={name} aria-pressed={name === activeCategory}
+                onClick={() => setCategory(name)}>
+                {name === ALL ? `全部可匹配` : name}<span className="num">{count}</span>
+              </button>
+            ))}
+          </div>
+          <span className="jobs-scroll-hint" aria-hidden="true" />
         </div>
       </div>
       {loading ? <JobSkeleton /> : error ? (
@@ -203,6 +209,8 @@ export function JobDirectory({ workspace, disabled }: { workspace: JobWorkspace;
                   active={selected.includes(job.job_id)}
                   disabled={disabled || (atLimit && !selected.includes(job.job_id))}
                   reason={recommended ? rec.items.find((item) => item.job_id === job.job_id)?.reason || undefined : undefined}
+                  score={recommended ? rec.items.find((item) => item.job_id === job.job_id)?.score : undefined}
+                  scoreKind={recommended ? rec.items.find((item) => item.job_id === job.job_id)?.score_kind : undefined}
                   onToggle={() => toggleJob(job.job_id)}
                   onDetail={() => setDetail(job)}
                 />

@@ -131,8 +131,8 @@ export function JobResultPage({
   useLayerBack(interviewing, () => onInterviewOpenChange(false));
 
   const items = useMemo(() => {
-    const sorted = (task?.items ?? []).map(item => overrides[item.job_id] ?? item).sort((a, b) => b.score - a.score);
-    return mode === "recommend" ? sorted.slice(0, 20) : sorted;
+    const ordered = (task?.items ?? []).map(item => overrides[item.job_id] ?? item);
+    return mode === "recommend" ? ordered.slice(0, 20) : ordered;
   }, [task, mode, overrides]);
   const selected = items.find(item => item.job_id === selectedId) ?? items[0];
   const jobs = useResultJobs(items, jobIndex);

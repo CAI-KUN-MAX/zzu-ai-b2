@@ -43,7 +43,7 @@ class SkillEvidenceTests(unittest.TestCase):
         original_score = report.overall_score
         report.highlights = [Highlight(title="Java项目", evidence="订单项目：使用 Java 开发订单服务", source="resume")]
         report.gaps = [Gap(title="缺乏 Java 和 Docker", jd_requirement=jd, resume_evidence=None,
-                           suggestion="补充经验", rewrite_suggestion="仅在确有相关经历时补充【真实任务】", severity="high")]
+                           suggestion="补充经验", rewrite_suggestion="若确有相关经历，请补充具体任务和结果。", severity="high")]
         reconciled = reconcile_job_report(report, skills)
         self.assertEqual(reconciled.overall_score, original_score)
         self.assertTrue(any("Java" in h.title for h in reconciled.highlights))
@@ -75,7 +75,8 @@ class SkillEvidenceTests(unittest.TestCase):
         self.assertIn("真实实践", mysql.suggestion)
         self.assertIn("如暂无实践", mysql.suggestion)
         self.assertIn("核对", docker.suggestion)
-        self.assertIn("仅在确有相关经历时", java.rewrite_suggestion)
+        self.assertNotIn("【真实", java.rewrite_suggestion)
+        self.assertTrue(java.rewrite_suggestion)
 
     def test_action_does_not_apply_to_unrelated_mention(self):
         resume = "技能：MySQL，使用 Java 开发订单服务。"
@@ -98,7 +99,7 @@ class SkillEvidenceTests(unittest.TestCase):
         report = MOCK_RESPONSES["medium"].model_copy(deep=True)
         report.highlights = [Highlight(title="团队协作", evidence="使用 Java 开发订单系统并参与团队协作", source="resume")]
         report.gaps = [Gap(title="沟通经历有待补充", jd_requirement="要求 Java 及沟通能力", resume_evidence=None,
-                           suggestion="结合 Java 项目说明协作", rewrite_suggestion="【真实经历】", severity="medium")]
+                           suggestion="结合 Java 项目说明协作", rewrite_suggestion="若确有协作经历，请补充具体分工和结果。", severity="medium")]
         result = reconcile_job_report(report, skills)
         self.assertTrue(any(item.title == "团队协作" for item in result.highlights))
         self.assertTrue(any(item.title == "沟通经历有待补充" for item in result.gaps))

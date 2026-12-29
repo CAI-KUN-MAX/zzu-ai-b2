@@ -45,6 +45,7 @@ SCREENING_STOP_TERMS = {
     "专业", "学历", "本科", "硕士", "博士", "大专", "专科", "研究生", "学士",
     "一种", "上传", "业务流程", "根据公司", "根据", "业务", "流程", "公司招聘", "相关工作",
     "工作内容", "工作职责", "任职资格", "优先考虑", "具有良好", "以上学历",
+    "文档以", "例如", "协助", "根据领导", "领导", "文档", "需求说明", "安排完成",
 }
 
 # Explicit equivalents only. The visible canonical term remains tied to the JD;
@@ -60,10 +61,13 @@ SKILL_ALIASES = {
     "计算机辅助设计": ("计算机辅助设计", "computer aided design", "cad"),
     "结构化查询语言": ("结构化查询语言", "sql"),
     "Spring Boot": ("Spring Boot", "SpringBoot", "Springboot"),
+    "Spring MVC": ("Spring MVC", "SpringMVC", "Springmvc"),
     "Vue": ("Vue", "Vue.js", "VueJS"),
     "React": ("React", "React.js", "ReactJS"),
     "MySQL": ("MySQL",),
+    "Java": ("Java",),
     "JavaScript": ("JavaScript", "JS"),
+    "Go": ("Go", "Golang"),
     "TypeScript": ("TypeScript", "TS"),
     "Kubernetes": ("Kubernetes", "K8s"),
 }
@@ -106,6 +110,8 @@ def skill_aliases_in(text):
 
 def is_screening_term(term):
     if term in SCREENING_STOP_TERMS:
+        return False
+    if any(stop in term for stop in SCREENING_STOP_TERMS if len(stop) >= 2):
         return False
     if not term.isascii() and (len(term) < 2 or term in SCREENING_STOP_TERMS):
         return False

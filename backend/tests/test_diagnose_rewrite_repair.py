@@ -23,20 +23,20 @@ class RewriteRepairTests(unittest.TestCase):
     def test_repair_of_missing_placeholder_keeps_verified_analysis(self):
         data = valid_data()
         data['gaps'][0]['resume_evidence'] = None
-        data['gaps'][0]['rewrite_suggestion'] = '建议积累相关实践并说明成果'
-        with self.assertRaisesRegex(ValueError, 'rewrite_suggestion_placeholder_missing'):
+        data['gaps'][0]['rewrite_suggestion'] = '建议积累【真实项目】相关实践并说明成果'
+        with self.assertRaisesRegex(ValueError, 'rewrite_suggestion_placeholder_forbidden'):
             module.parse_report(json.dumps(data), PAYLOAD, 'id', 0)
         report = module.parse_report(json.dumps(data), PAYLOAD, 'id', 0, lenient=True)
         self.assertEqual(report.gaps[0].jd_requirement, data['gaps'][0]['jd_requirement'])
         self.assertEqual(report.overall_score, 65)
-        self.assertTrue(report.gaps[0].rewrite_suggestion.startswith('仅在确有相关经历时补充'))
-        self.assertIn('【真实项目】', report.gaps[0].rewrite_suggestion)
+        self.assertNotIn('【真实项目】', report.gaps[0].rewrite_suggestion)
+        self.assertIn('不要编造', report.gaps[0].rewrite_suggestion)
 
     def test_repair_does_not_accept_fabricated_quotations_or_invalid_scores(self):
         data = valid_data()
         data['gaps'][0]['rewrite_suggestion'] = ''
         report = module.parse_report(json.dumps(data), PAYLOAD, 'id', 0, lenient=True)
-        self.assertIn('请勿编造经历', report.gaps[0].rewrite_suggestion)
+        self.assertIn('不要编造经历', report.gaps[0].rewrite_suggestion)
         data['gaps'][0]['resume_evidence'] = '简历中不存在的经验'
         report = module.parse_report(json.dumps(data), PAYLOAD, 'id', 0, lenient=True)
         self.assertEqual(report.gaps, [])
@@ -57,4 +57,4 @@ class PresentationRouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(create.await_count, 1)
         self.assertEqual(report.meta.mode, 'llm')
         self.assertEqual(report.overall_score, 65)
-        self.assertIn('【真实项目】', report.gaps[0].rewrite_suggestion)
+        self.assertNotIn('【真实项目】', report.gaps[0].rewrite_suggestion)

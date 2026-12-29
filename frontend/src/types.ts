@@ -349,6 +349,8 @@ export interface JobMatchItem {
   title: string;
   /** 最终分：有 AI 报告时为加权分，降级时等于 stage1_score */
   score: number;
+  score_kind?: "estimated" | "final";
+  rank_index?: number | null;
   /** 基础分：语义启用时 = 0.8×规则分 + 0.2×语义名次百分位；未启用时等于规则分 */
   stage1_score: number;
   /** 规则分（技能、文本、学历及可选的意向加分） */

@@ -92,7 +92,8 @@ class JobRepository:
                 and (target_city is None or city in job.cities or target_city in self._normalized_cities.get(job.job_id, ()))]
 
     def resume(self, identifier):
-        return self.store.get("resumes", identifier)
+        from app.resume_text import clean_resume_record
+        return clean_resume_record(self.store.get("resumes", identifier), self.store)
 
     def task(self, identifier):
         task = self.store.get("tasks", identifier)

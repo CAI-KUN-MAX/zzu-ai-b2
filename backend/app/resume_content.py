@@ -64,6 +64,10 @@ def classify_resume(text: str, *, low_conf: int = 0) -> Classification:
 
     # Two independent resume sections are enough for ordinary concise resumes;
     # OCR uncertainty and all borderline cases remain reviewable, not rejected.
-    if low_conf or len(compact) < 30 or positives < 2 or negatives or not RESUME_STRUCTURE.search(compact):
+    # Compatibility characters are normalized before this check. Clean digital
+    # PDFs with two resume sections should not be sent back for manual review.
+    if low_conf:
+        return Classification("need_review", CONTENT_REVIEW_REQUIRED)
+    if len(compact) < 30 or positives < 2 or negatives or not RESUME_STRUCTURE.search(compact):
         return Classification("need_review", CONTENT_REVIEW_REQUIRED)
     return Classification("ready")

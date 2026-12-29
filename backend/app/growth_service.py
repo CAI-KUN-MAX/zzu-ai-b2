@@ -115,6 +115,7 @@ class GrowthService:
 
     async def run(self, interview_id, row, state, token):
         try:
+            self.repository.mark_running(interview_id, token)
             report = await self.generate(row, state)
             self.repository.finish(interview_id, token, report)
         except asyncio.CancelledError:
@@ -253,8 +254,20 @@ class GrowthService:
                 if comparable(prior, latest) and latest.overall_score is not None and prior.overall_score is not None:
                     latest_change = round(latest.overall_score - prior.overall_score, 1)
                     break
+        latest_interview_id = None
+        page = 1
+        while True:
+            rows, total = self.repository.history.summaries(owner, "interview", page, 50)
+            for row in rows:
+                if row["status"] == "completed":
+                    latest_interview_id = row["id"]
+                    break
+            if latest_interview_id or page * 50 >= total:
+                break
+            page += 1
         return {"interview_count": completed_count, "reports": entries, "goal": self.repository.goal(owner),
-                "latest_score": latest_score, "latest_change": latest_change, "achievements": achievements}
+                "latest_score": latest_score, "latest_change": latest_change, "achievements": achievements,
+                "latest_interview_id": latest_interview_id}
 
     def compare(self, owner, first, second):
         reports = []

@@ -343,7 +343,9 @@ class JobMatchingTests(unittest.TestCase):
         with patch.dict(os.environ, {"MATCH_LLM_TOP_K": "8"}), patch("app.matching.run_diagnose", side_effect=fake) as model:
             first = self.wait(self.create())
             self.assertEqual(model.await_count, 2)  # a/b share identical JD while running
-            self.assertEqual(first["items"][0]["job_id"], "c")
+            self.assertEqual([item["job_id"] for item in first["items"]], ["a", "b", "c"])
+            self.assertGreater(next(item["score"] for item in first["items"] if item["job_id"] == "c"),
+                               next(item["score"] for item in first["items"] if item["job_id"] == "a"))
             second = self.wait(self.create(["a", "c"]))
             self.assertEqual(model.await_count, 2)  # new task, persistent pair cache
         for item in first["items"] + second["items"]:
@@ -364,7 +366,7 @@ class JobMatchingTests(unittest.TestCase):
             report.meta.mode = "llm"
             report.highlights = [Highlight(title="Java实践", evidence="使用 Java 和 Spring Boot 开发订单服务", source="resume")]
             report.gaps = [Gap(title="缺乏 Java", jd_requirement=jd, resume_evidence=None,
-                               suggestion="学习 Java", rewrite_suggestion="补充【真实经历】", severity="high")]
+                               suggestion="学习 Java", rewrite_suggestion="若确有 Java 经历，请补充项目中的具体做法。", severity="high")]
             return report
         with patch.dict(os.environ, {"MATCH_LLM_TOP_K": "8"}), patch("app.matching.run_diagnose", side_effect=fake) as model:
             first = self.wait(self.create(["evidence"]))["items"][0]
@@ -389,7 +391,7 @@ class JobMatchingTests(unittest.TestCase):
             report = MOCK_RESPONSES["medium"].model_copy(deep=True)
             report.meta.mode = "llm"
             report.gaps = [Gap(title="沟通经验", jd_requirement=jd, resume_evidence=None,
-                               suggestion="缺乏 Java 经验", rewrite_suggestion="补充【真实经历】", severity="high")]
+                               suggestion="缺乏 Java 经验", rewrite_suggestion="若确有 Java 经历，请补充项目中的具体做法。", severity="high")]
             return report
         with patch.dict(os.environ, {"MATCH_LLM_TOP_K": "8"}), patch("app.matching.run_diagnose", side_effect=fake):
             item = self.wait(self.create(["conflict"]))["items"][0]

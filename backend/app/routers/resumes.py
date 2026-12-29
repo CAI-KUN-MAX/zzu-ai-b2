@@ -8,7 +8,9 @@ from pathlib import Path
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 
 from app.errors import fail
-from app.ingestion import IngestError, detect_type
+from app.ingestion import IngestError, clean_text, detect_type
+from app.resume_content import classify_resume
+from app.resume_text import clean_resume_record
 
 router = APIRouter()
 
@@ -82,8 +84,10 @@ async def get_task(task_id: str, request: Request):
         # still reflect queued/running work, without pretending parsing is ready.
         if row["status"] == "parsing":
             continue
-        items.append(dict(resume_id=row["id"], name=row["name"], chars=row["chars"],
-                          status=row["status"], preview=row["text"][:60],
+        row = clean_resume_record(row, store)
+        preview = clean_text(row["text"] or "")
+        items.append(dict(resume_id=row["id"], name=row["name"], chars=len(preview),
+                          status=row["status"], preview=preview[:60],
                           error=json.loads(row["error"]) if row["error"] else None))
         items[-1]["low_conf"] = row["low_conf"]
     error = json.loads(task["error"]) if task["error"] else None
@@ -104,4 +108,10 @@ async def get_text(resume_id: str, request: Request):
         status = {"OCR_UNAVAILABLE": 503, "UNSUPPORTED_FILE": 415, "OCR_FAILED": 422,
                   "CONTENT_MISMATCH": 422}.get(error["code"], 400)
         raise HTTPException(status_code=status, detail=error)
-    return dict(resume_id=row["id"], name=row["name"], chars=row["chars"], text=row["text"])
+    row = clean_resume_record(row, request.app.state.store)
+    text = clean_text(row["text"] or "")
+    status = row["status"]
+    if status == "need_review" and classify_resume(text, low_conf=row.get("low_conf") or 0).status == "ready":
+        status = "ready"
+        request.app.state.store.update("resumes", resume_id, status=status, text=text, chars=len(text), error=None)
+    return dict(resume_id=row["id"], name=row["name"], chars=len(text), text=text)

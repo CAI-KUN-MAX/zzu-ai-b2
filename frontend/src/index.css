@@ -146,7 +146,8 @@ body:has(.is-immersive) { --bottom-nav: 0px; --nav-height: 0px; }
 .activity-panel .picker-last { color: var(--accent); padding-block: 8px; }
 .activity-panel :is(.picker-hint, .picker-empty, .picker-error) { margin-block: 12px; }
 .activity-panel :is(select, input, textarea) { max-width: 100%; }
-.activity-panel :is(.bg-white, .bg-white\/70, select, input, textarea) { background: var(--subtle); color: var(--ink); }
+.activity-panel :is(.bg-white, .bg-white\/70, .bg-white\/80, select, input, textarea) { background: var(--subtle); color: var(--ink); }
+.growth-metric, .growth-btn, .growth-select { background: var(--surface); color: var(--ink); }
 .activity-panel :is(.text-ink-900, .text-ink-700) { color: var(--ink); }
 .activity-panel .text-ink-500 { color: var(--muted); }
 .activity-panel .text-brand-600 { color: var(--accent); }

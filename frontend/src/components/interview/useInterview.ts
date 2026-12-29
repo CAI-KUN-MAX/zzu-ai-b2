@@ -124,11 +124,12 @@ export function useInterview(resumeId: string, jdText: string) {
     try {
       const result = await submitAnswer(interview_id, question.id, text);
       if (!mounted.current) return;
+      const retrySame = result.next_question?.id === question.id;
       const next: InterviewSession = {
         interview_id,
         status: result.status,
         // The answer response reports the round just finished, not the next one.
-        round: result.round + (result.status === "active" ? 1 : 0),
+        round: retrySame ? result.round : result.round + (result.status === "active" ? 1 : 0),
         max_rounds: result.max_rounds,
         question: result.next_question,
       };
@@ -136,8 +137,10 @@ export function useInterview(resumeId: string, jdText: string) {
       if (result.interview_id !== interview_id || result.round !== session.round || !result.feedback) {
         throw new ApiError("本轮反馈不完整，请重试。");
       }
-      const round = { round: result.round, answer: text, feedback: result.feedback, question };
-      setRounds((previous) => [...previous, round]);
+      if (!retrySame) {
+        const round = { round: result.round, answer: text, feedback: result.feedback, question };
+        setRounds((previous) => [...previous, round]);
+      }
       setAnswer("");
       setSession(next);
     } catch (error) {

@@ -7,7 +7,7 @@ import { JobFacts } from "../JobJdDialog";
 import { Button, ProgressRing } from "../ui";
 import { Analysis } from "./Analysis";
 import { Diagnosis } from "./Diagnosis";
-import { analysisLabel } from "./analysis";
+import { analysisLabel, scoreCaption } from "./analysis";
 
 const TABS = ["匹配分析", "岗位详情", "简历诊断"];
 
@@ -102,7 +102,7 @@ export function MatchDetail({
         <div className="match-ring">
           <ProgressRing size={136} value={item.score} color="var(--match-color)" label="匹配分">
             <strong>{item.score}</strong>
-            <span>综合匹配度</span>
+            <span>{scoreCaption(item)}</span>
           </ProgressRing>
         </div>
         <div className="match-identity">
