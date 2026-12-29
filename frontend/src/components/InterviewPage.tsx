@@ -1,7 +1,9 @@
+import { labels as dimensionLabels } from "./GrowthPage";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ChevronLeft, ChevronRight, CircleAlert, FileText, MessagesSquare } from "lucide-react";
 import type { InterviewSession, ResumeStatus } from "../types";
 import { IS_MOCK_MODE } from "../api/http";
+import { getReport, type DeepReport } from "../api/growth";
 import { ANSWER_MAX } from "../api/interviews";
 import { useSpeechRecognition } from "../lib/useSpeechRecognition";
 import { Button, Dialog } from "./ui";
@@ -28,8 +30,8 @@ const DEFAULT_MAX_ROUNDS = 5;
 
 function Progress({ session }: { session: InterviewSession }) {
   const { round, max_rounds: total, status } = session;
-  const completed = status === "completed" ? round : round - 1;
-  const label = status === "completed" ? `已完成 ${completed} 轮` : `第 ${round} / ${total} 轮`;
+  const completed = status === "active" ? round - 1 : round;
+  const label = status !== "active" ? `已完成 ${completed} 轮` : `第 ${round} / ${total} 轮`;
   return (
     <div className="iv-progress" role="progressbar" aria-label="面试进度" aria-valuenow={completed}
       aria-valuemin={0} aria-valuemax={total} aria-valuetext={label}>
@@ -75,10 +77,11 @@ export function InterviewPage({
   const interview = useInterview(resumeId, jdText);
   const { session, rounds, pending, setAnswer, words } = interview;
   const active = session?.status === "active";
-  const complete = session?.status === "completed";
+  const ended = session?.status === "ended";
+  const complete = session?.status === "completed" || ended;
   const reportState = useReport(complete ? session.interview_id : undefined);
   const [choices, setChoices] = useState<Record<string, boolean>>({});
-  const [dialog, setDialog] = useState<"review" | "exit" | null>(null);
+  const [dialog, setDialog] = useState<"review" | "exit" | "finish" | null>(null);
   const [replying, setReplying] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const speech = useSpeechRecognition({
@@ -149,6 +152,9 @@ export function InterviewPage({
         {!session && <Welcome job={job} resumeId={resumeId} resumeName={resumeName} resumeStatus={resumeStatus} interview={interview} />}
         {active && (
           <>
+            {rounds[rounds.length - 1]?.off_topic && (
+              <p role="status">上一轮回答偏题，已保存。请结合岗位要求回答下一题。</p>
+            )}
             {rounds.length > 0 && (
               <Button variant="link" className="iv-recap" onClick={() => { speech.stop(); setDialog("review"); }}>
                 <MessagesSquare size={17} />查看第 {rounds[rounds.length - 1].round} 轮反馈<ChevronRight size={16} />
@@ -156,12 +162,16 @@ export function InterviewPage({
             )}
             <AnswerEditor interview={interview} speech={speech} />
             <p className="iv-job">{job}</p>
+            {rounds.length > 0 && <Button variant="link" disabled={!!pending}
+              onClick={() => { speech.stop(); setDialog("finish"); }}>提前结束</Button>}
           </>
         )}
         {complete && (
           <>
             <p className="iv-note">{resumeName} · 共 {rounds.length} 轮，以下内容整理自每轮反馈。</p>
-            {!IS_MOCK_MODE && <Button onClick={() => onOpenGrowth(session.interview_id)}>查看深度复盘与成长中心</Button>}
+            {ended && <p>已提前结束。完成五轮面试后才能生成深度复盘。</p>}
+            {!IS_MOCK_MODE && !ended && <InterviewScores id={session.interview_id} />}
+            {!IS_MOCK_MODE && !ended && <Button onClick={() => onOpenGrowth(session.interview_id)}>查看深度复盘与成长中心</Button>}
             <InterviewReview rounds={rounds} reportState={reportState} checked={checked}
               onCheck={(key, value) => setChoices((current) => ({ ...current, [key]: value }))}
               onExit={exit} onRestart={() => { setChoices({}); interview.restart(); }} />
@@ -170,6 +180,11 @@ export function InterviewPage({
       </div>
 
       {dialog === "review" && <ReviewDialog rounds={rounds} onClose={() => setDialog(null)} />}
+      {dialog === "finish" && <Dialog title="提前结束面试？" size="sm" onClose={() => setDialog(null)}
+        footer={<><Button variant="secondary" onClick={() => setDialog(null)}>继续面试</Button>
+          <Button onClick={() => { setDialog(null); void interview.finish(); }}>确认结束</Button></>}>
+        将保留已完成的 {rounds.length} 轮反馈，放弃未提交的回答。结束后无法继续本场面试。
+      </Dialog>}
       {dialog === "exit" && (
         <Dialog title="返回匹配结果？" size="sm" onClose={() => setDialog(null)} footer={
           <>
@@ -182,4 +197,35 @@ export function InterviewPage({
       )}
     </section>
   );
+}
+
+function InterviewScores({ id }: { id: string }) {
+  const [report, setReport] = useState<DeepReport | null>(null);
+  const [message, setMessage] = useState("正在生成综合评分…");
+  useEffect(() => {
+    const controller = new AbortController();
+    let timer: number | undefined;
+    const deadline = Date.now() + 190000;
+    async function poll() {
+      try {
+        const state = await getReport(id, controller.signal);
+        if (controller.signal.aborted || state.interview_id !== id) return;
+        if (state.report) setReport(state.report);
+        else if (["queued", "running"].includes(state.status) && Date.now() < deadline) {
+          timer = window.setTimeout(poll, 4000);
+        } else setMessage("评分暂不可用，可在成长中心查看或重试。");
+      } catch {
+        if (!controller.signal.aborted) setMessage("评分读取失败，请在成长中心重试。");
+      }
+    }
+    void poll();
+    return () => { controller.abort(); window.clearTimeout(timer); };
+  }, [id]);
+  if (!report) return <p role="status">{message}</p>;
+  return <section><h2>综合评分 {report.overall_score ?? "暂无法评估"}</h2>
+    <ul className="grid grid-cols-2 gap-2 text-sm">
+      {Object.entries(report.dimensions).map(([key, dimension]) =>
+        <li key={key}>{dimensionLabels[key as keyof typeof dimensionLabels]} · {dimension.score ?? "暂无法评估"}</li>)}
+    </ul>
+  </section>;
 }

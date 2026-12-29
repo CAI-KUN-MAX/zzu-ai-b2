@@ -45,7 +45,8 @@ export function useTask<T extends TaskLike>(
   /** 立即重新查询（例如用户点“重新获取”或已超过等待上限） */
   retry: () => void;
 } {
-  const [data, setData] = useState<T | null>(null);
+  const [snapshot, setData] = useState<{ id: string; value: T } | null>(null);
+  const data = snapshot?.id === taskId ? snapshot.value : null;
   const [error, setError] = useState<string | null>(null);
   const [transient, setTransient] = useState(false);
   const [fatal, setFatal] = useState(false);
@@ -101,7 +102,7 @@ export function useTask<T extends TaskLike>(
         if (cancelled) return;
 
         consecutiveErrors = 0;
-        setData(result);
+        setData({ id: taskId, value: result });
         setError(null);
         setTransient(false);
 

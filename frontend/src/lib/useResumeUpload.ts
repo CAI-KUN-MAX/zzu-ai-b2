@@ -13,6 +13,7 @@ export function useResumeUpload(initialTask: string | null) {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const generation = useRef(0);
   const sending = useRef(false);
   const poll = useTask(getIngestTask, taskId);
   const item = poll.data?.items?.[0];
@@ -59,6 +60,7 @@ export function useResumeUpload(initialTask: string | null) {
       return;
     }
 
+    const attempt = ++generation.current;
     sending.current = true;
     setUploading(true);
     setValidationError(null);
@@ -70,9 +72,11 @@ export function useResumeUpload(initialTask: string | null) {
     setTaskId(null);
     try {
       const { task_id } = await uploadResumes(files);
+      if (attempt !== generation.current) return;
       if (!task_id) throw new Error("未收到解析任务，请重新上传。");
       setTaskId(task_id);
     } catch (err) {
+      if (attempt !== generation.current) return;
       setUploadError(err instanceof Error ? err.message : "上传失败，请重试。");
     } finally {
       sending.current = false;
@@ -81,6 +85,7 @@ export function useResumeUpload(initialTask: string | null) {
   }
 
   function remove() {
+    generation.current++;
     setFile(null);
     setResume(null);
     saveLastResume(null);

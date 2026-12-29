@@ -14,7 +14,7 @@ from app import matching, job_embedding, skill_evidence
 from app.diagnosis_service import MAX_TOTAL_CHARS, MIN_CHARS, SYSTEM_PROMPT
 from app.errors import fail, validate_readable_resume
 from app.ingestion import clean_text
-from app.resume_text import clean_resume_record
+from app.resume_text import clean_resume_record, normalize_resume_text
 from app.hybrid_index import absolute_cosine_score, rrf_fuse
 from app.job_repository import test_ready
 from app.job_schemas import JobMatchRequest
@@ -41,6 +41,13 @@ def ranked(items, *, freeze=False):
         ordered = sorted(items, key=lambda item: (item.get("degraded_reason") == "not_selected", -item["score"], item["job_id"]))
     for item in ordered:
         item.setdefault("score_kind", "final" if item.get("analysis_status") == "succeeded" else "estimated")
+    return ordered
+
+
+def final_rank(items):
+    ordered = sorted(items, key=lambda item: -item.get("score", -1))
+    for index, item in enumerate(ordered):
+        item["rank_index"] = index
     return ordered
 
 
@@ -281,7 +288,9 @@ def apply_lightweight_recommendation_ranking(items, resume_text, bm25_index):
     return ranked(items)
 
 
-CAMPUS_YEARS = re.compile(r"(?:[3-9]|1\d)\s*年|[三四五六七八九十]\s*年")
+CAMPUS_YEARS = re.compile(r"(?<![0-9])(?:[3-9]|1\d|[三四五六七八九十])\s*年(?:以上|及以上)?[^。，；\n]{0,16}(?:经验|工作经历)")
+CAMPUS_RESTRICTION = re.compile(r"招聘类型\s*[:：]?\s*(?:社会招聘|社招)|(?:带领|管理|组建)[^。，；\n]{0,8}团队")
+GRADUATE_RANGE = re.compile(r"(?<!\d)(20\d{2})\s*届?\s*[-—~至–]\s*(20\d{2})\s*届")
 SOCIAL_HINT = re.compile(r"社招|社会招聘|资深|高级|专家")
 JAVA_HINT = re.compile(r"Java|后端|后台开发|服务端", re.I)
 
@@ -289,7 +298,7 @@ JAVA_HINT = re.compile(r"Java|后端|后台开发|服务端", re.I)
 def resume_is_campus(resume_text):
     resume_ranks = [rank for rank, pattern in matching._EDUCATION_PATTERNS if pattern.search(resume_text)]
     resume_edu = max(resume_ranks) if resume_ranks else 3
-    campus = bool(CAMPUS_HINT.search(resume_text) or re.search(r"202[5-8]\s*届", resume_text) or resume_edu <= 3)
+    campus = bool(CAMPUS_HINT.search(resume_text) or re.search(r"20\d{2}\s*届", resume_text))
     return campus, resume_edu
 
 
@@ -305,9 +314,15 @@ def eligible_recommendation(resume_text, job):
         return False
     title = job.get("title") or ""
     blob = f"{title} {job.get('jd_text') or ''}"
-    if SENIOR_TITLE.search(title) or SOCIAL_HINT.search(title) or CAMPUS_YEARS.search(blob[:160]):
+    if SENIOR_TITLE.search(title) or SOCIAL_HINT.search(title) or CAMPUS_YEARS.search(blob):
         return False
-    if re.search(r"硕士及以上|仅限硕士|硕士以上", requirement) and resume_edu <= 3:
+    if CAMPUS_RESTRICTION.search(blob):
+        return False
+    graduate = re.search(r"(20\d{2})\s*届", resume_text)
+    years = GRADUATE_RANGE.search(f"{job.get('graduation_year') or ''} {blob}")
+    if graduate and years and not int(years[1]) <= int(graduate[1]) <= int(years[2]):
+        return False
+    if re.search(r"硕士及以上|仅限硕士|硕士以上|博士及以上|仅限博士", requirement) and resume_edu <= 3:
         return False
     return True
 
@@ -332,13 +347,17 @@ def apply_campus_preference(items, resume_text, jobs_by_id):
             item["stage1_score"] = score
             item.update(matching.level_fields(score))
         kept.append(item)
-    return ranked(kept) if kept else ranked(items)
+    return ranked(kept)
 
 
 def resume_reason_fact(resume_text):
     for line in (resume_text or "").splitlines():
         if re.search(r"实习|项目|320\s*ms|45\s*ms|40\+", line) and len(line.strip()) >= 8:
-            return line.strip()[:42]
+            if re.search(r"求职意向|期望城市|城市[:：]", line):
+                continue
+            clause = re.split(r"[。；;]", line.strip())[0]
+            if 8 <= len(clause) <= 60:
+                return clause
     return ""
 
 
@@ -488,6 +507,13 @@ class JobMatchService:
         error = json.loads(task["error"]) if task["error"] else None
         snapshot = json.loads(task["payload"])
         items = json.loads(task["result"]) if task["result"] else []
+        if task["status"] == "succeeded":
+            items = final_rank(items)
+        for item in items:
+            for skill in item.get("skill_assessments", []):
+                skill["resume_evidence"] = [normalize_resume_text(x) for x in skill["resume_evidence"]]
+                if skill.get("demonstrated_evidence"):
+                    skill["demonstrated_evidence"] = normalize_resume_text(skill["demonstrated_evidence"])
         selected = [item for item in items if item.get("degraded_reason") not in {"not_selected", "ai_disabled"}]
         completed = sum(item["analysis_status"] in {"succeeded", "degraded"} for item in selected)
         return dict(status=task["status"], stage=task["stage"], progress=task["progress"],
@@ -506,10 +532,10 @@ class JobMatchService:
             fail(404, "JOB_NOT_FOUND", "岗位不属于此匹配任务")
         row = readable_resume(self.repository, snapshot["resume_id"])
         # Interview creation rereads this ID; detect drift instead of silently mixing originals.
-        if row["text"] != snapshot["resume_text"]:
+        if row["text"] != clean_text(normalize_resume_text(snapshot["resume_text"])):
             fail(409, "RESUME_CHANGED", "原简历内容已变化，请重新创建岗位匹配")
         return dict(resume_id=snapshot["resume_id"], job_id=job_id,
-                    diagnose_request=dict(resume_text=snapshot["resume_text"], jd_text=job["jd_text"]),
+                    diagnose_request=dict(resume_text=row["text"], jd_text=job["jd_text"]),
                     interview_request=dict(resume_id=snapshot["resume_id"], jd_text=job["jd_text"]))
 
     async def close(self):
@@ -712,10 +738,10 @@ class JobMatchService:
                                        error={"code": "JOB_MATCH_FAILED", "message": "岗位匹配暂时失败，请重试"})
                 return
             self.repository.update(identifier, status="succeeded", stage="岗位匹配完成", progress=100,
-                                   result=ranked(items, freeze=True), error=None)
+                                   result=final_rank(items), error=None)
             if snapshot.get("retry_parent_id") and items:
                 parent = self.repository.task(snapshot["retry_parent_id"])
                 if parent and parent["status"] in {"running", "succeeded", "failed"}:
                     previous = json.loads(parent["result"] or "[]")
                     merged = [items[0] if i["job_id"] == items[0]["job_id"] else i for i in previous]
-                    self.repository.update(snapshot["retry_parent_id"], result=ranked(merged, freeze=True))
+                    self.repository.update(snapshot["retry_parent_id"], result=final_rank(merged))

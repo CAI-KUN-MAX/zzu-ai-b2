@@ -1,4 +1,5 @@
-"""Read-only history queries over existing durable rows and resource grants."""
+"""Owner-scoped history views and removal markers over existing task storage."""
+from app.storage import now
 import json
 
 
@@ -11,6 +12,16 @@ class HistoryRepository:
         if not row or row["kind"] != "guest_acl":
             return []
         return [i for i in json.loads(row["payload"]).get("resources", []) if isinstance(i, str)]
+
+    def remove(self, owner, kind, identifier):
+        if self.detail(owner, kind, identifier) is None:
+            return False
+        timestamp = now()
+        with self.store.connect() as db:
+            inserted = db.execute("""INSERT OR IGNORE INTO tasks(id,kind,status,payload,created_at,updated_at)
+                VALUES(?, 'history_removed', 'succeeded', '{}', ?, ?)""",
+                (f"history-removed:{owner}:{kind}:{identifier}", timestamp, timestamp))
+        return inserted.rowcount == 1
 
     def summaries(self, owner, kind, page, page_size):
         resources = json.dumps(self.resources(owner))
@@ -32,6 +43,9 @@ class HistoryRepository:
                   WHERE json_extract(value,'$.degraded_reason') IN
                     ('model_failed','item_timeout','batch_timeout')
                 ) THEN 'partial' ELSE t.status END status,t.created_at,t.updated_at,
+                COALESCE((SELECT json_extract(j.value,'$.company') || ' · ' || json_extract(j.value,'$.title') || ' · '
+                  FROM json_each(t.payload,'$.jobs') j
+                  WHERE json_extract(j.value,'$.job_id')=json_extract(t.result,'$[0].job_id') LIMIT 1), '') ||
                 CASE WHEN json_extract(t.payload,'$.recommendation') THEN '岗位推荐'
                   ELSE '岗位匹配' END || ' · ' || CASE WHEN json_extract(t.payload,'$.recommendation')
                     THEN COALESCE(json_array_length(t.result),0)
@@ -55,15 +69,18 @@ class HistoryRepository:
         }
         selected = branches.values() if kind == "all" else [branches[kind]]
         query = "WITH owned AS (SELECT value id FROM json_each(:resources)), history AS (" + " UNION ALL ".join(selected) + ") "
+        visible = """ FROM history h WHERE NOT EXISTS (
+            SELECT 1 FROM tasks removed WHERE removed.kind='history_removed'
+              AND removed.id='history-removed:' || :owner || ':' || h.kind || ':' || h.id)"""
         params = dict(resources=resources, owner=owner, limit=page_size, offset=(page - 1) * page_size)
         with self.store.connect() as db:
-            total = db.execute(query + "SELECT count(*) FROM history", params).fetchone()[0]
-            rows = db.execute(query + "SELECT * FROM history ORDER BY julianday(created_at) DESC,id DESC LIMIT :limit OFFSET :offset", params).fetchall()
+            total = db.execute(query + "SELECT count(*)" + visible, params).fetchone()[0]
+            rows = db.execute(query + "SELECT h.*" + visible + " ORDER BY julianday(created_at) DESC,id DESC LIMIT :limit OFFSET :offset", params).fetchall()
         return [dict(row) for row in rows], total
 
     def detail(self, owner, kind, identifier):
         owned = set(self.resources(owner))
-        if identifier not in owned:
+        if identifier not in owned or self.store.get("tasks", f"history-removed:{owner}:{kind}:{identifier}"):
             return None
         with self.store.connect() as db:
             if kind == "resume":

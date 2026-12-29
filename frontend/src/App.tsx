@@ -137,7 +137,7 @@ function Workspace({ auth }: { auth: ReturnType<typeof useAuth> }) {
   };
   return (
     <>
-      <div hidden={interview} className="contents">
+      <div className="contents app-navigation">
         <Navigation
           current={route}
           navigate={navigate}
@@ -171,7 +171,6 @@ function Workspace({ auth }: { auth: ReturnType<typeof useAuth> }) {
         {route === "growth" && <GrowthPage key={task} initialId={task} />}
         {route === "records" && !IS_MOCK_MODE && (
           <div className="container-page">
-            <Button variant="secondary" onClick={() => navigate("growth")}>我的成长中心</Button>
             <ServerHistory authenticated={!!auth.user} onOpenMatch={open}
               onOpenGrowth={id => navigate("growth", id)}
               onBrowse={onBrowse}

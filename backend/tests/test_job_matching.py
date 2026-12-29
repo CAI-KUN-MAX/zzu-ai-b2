@@ -343,7 +343,7 @@ class JobMatchingTests(unittest.TestCase):
         with patch.dict(os.environ, {"MATCH_LLM_TOP_K": "8"}), patch("app.matching.run_diagnose", side_effect=fake) as model:
             first = self.wait(self.create())
             self.assertEqual(model.await_count, 2)  # a/b share identical JD while running
-            self.assertEqual([item["job_id"] for item in first["items"]], ["a", "b", "c"])
+            self.assertEqual([item["job_id"] for item in first["items"]], ["c", "a", "b"])
             self.assertGreater(next(item["score"] for item in first["items"] if item["job_id"] == "c"),
                                next(item["score"] for item in first["items"] if item["job_id"] == "a"))
             second = self.wait(self.create(["a", "c"]))

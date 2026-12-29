@@ -47,13 +47,14 @@ KNOWN_CITIES = tuple(sorted({
 }, key=len, reverse=True))
 
 INTERNAL_NOTE_MARKERS = (
+    "官方学历字段", "官方招聘公开 JSON API", "application_url", "unverified",
     "Scrapling", "scrapling", "application_url保留null", "application_url 保留 null",
     "Moka 公开 API", "Moka公开API", "正式导入前需人工确认", "保守降级为 unverified",
     "保守降级", "status=open", "巡检源链接暂不可达", "重新读取官方", "Status=1",
     "用户于2026-", "系统未独立复核", "系统未逐条核实", "原记录：", "要求标记为open",
 )
 _LEADING_PUNCT = re.compile(r"^[\s:：;；,，]+")
-_EDU_PREFIX = re.compile(r"^官方结构化学历\s*[:：]\s*")
+_EDU_PREFIX = re.compile(r"^官方(?:结构化学历|学历字段)\s*[:：]\s*")
 
 PUBLIC_NOTE = {
     "open": "已根据公开招聘信息核验，投递前请以招聘方页面为准。",
@@ -117,14 +118,16 @@ def sanitize_jd_text(text: str) -> str:
         if _looks_internal(line):
             continue
         cleaned = _LEADING_PUNCT.sub("", line).rstrip()
+        if re.fullmatch(r"(?:[0-9]+|[一二三四五六七八九十]+)[.、．]", cleaned):
+            continue
         lines.append(cleaned)
     cleaned = "\n".join(lines).strip()
     cleaned = _LEADING_PUNCT.sub("", cleaned)
     if not text:
         return text
-    if _looks_internal(text) and len(cleaned) < 30:
-        return _LEADING_PUNCT.sub("", text).strip()
-    return cleaned or text
+    if cleaned != text.strip() and len(cleaned) < 30 <= len(text):
+        return (cleaned + "\n岗位公开说明有限，请在申请前向招聘方核实具体职责、任职要求及招聘状态。").strip()
+    return cleaned
 
 
 def sanitize_education_requirement(text: str) -> str:

@@ -9,8 +9,9 @@ _LOCAL_PATH = re.compile(
 _PAGE_MARK = re.compile(r"^(?:第?\s*\d+\s*页(?:\s*/\s*共?\s*\d+\s*页)?|page\s+\d+(?:\s+of\s+\d+)?)$", re.I)
 _PRINT_DATE = re.compile(
     r"^(?:\d{4}[-/.年]\d{1,2}[-/.月]\d{1,2}日?|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4})"
-    r"(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?$"
+    r"(?:[,，]?\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?)?$", re.I
 )
+_RADICALS = str.maketrans("⻔⻚⻋⻅⻥⻢⻦⻓⻉⻛⻩", "门页车见鱼马鸟长贝风黄")
 _KEEP_PUNCT = set("，。；：！？、（）【】《》“”‘’")
 
 
@@ -19,10 +20,11 @@ def normalize_resume_text(text: str) -> str:
     # Keep Chinese punctuation so stored resume wording stays stable.
     value = "".join(
         char if char in _KEEP_PUNCT else (unicodedata.normalize("NFKC", char) or char)
-        for char in (text or "")
-    )
+        for char in (text or "").translate(_RADICALS)
+    ).translate(_RADICALS)
     value = _FILE_URI.sub(" ", value)
     value = _LOCAL_PATH.sub(" ", value)
+    value = re.sub(r"(?m)^[ \t]*\d{1,3}/\d{1,3}\s*\Z", "", value)
     lines = []
     for line in value.splitlines():
         stripped = line.strip()

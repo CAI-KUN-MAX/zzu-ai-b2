@@ -32,10 +32,11 @@ async function copyText(text: string) {
 }
 
 export function RewriteSuggestions({ gaps = [], className = "mt-10" }: RewriteSuggestionsProps) {
-  const items = gaps.filter((gap) => gap.rewrite_suggestion?.trim());
+  const items = gaps.filter(gap => gap.rewrite_suggestion?.trim() &&
+    !/【[^】]+】|待补充|若确有相关经历/.test(gap.rewrite_suggestion));
   const [failed, setFailed] = useState<number | null>(null);
   const toast = useToast();
-  if (!items.length) return null;
+  if (!items.length && !gaps.length) return null;
 
   async function copySuggestion(text: string, index: number) {
     const copied = await copyText(text);
@@ -46,7 +47,7 @@ export function RewriteSuggestions({ gaps = [], className = "mt-10" }: RewriteSu
   return (
     <section className={className}>
       <h3 className="report-title">简历改写建议</h3>
-      <p className="report-note">只采用符合真实经历的表述，请把【占位符】替换为真实信息。</p>
+      <p className="report-note">{items.length < gaps.length ? "部分经历缺少依据，请补充项目名称、本人负责的任务、具体操作及可核实的结果。" : "复制前请核对项目经历和数据。"}</p>
       {items.map((gap, index) => (
         <article className="report-rewrite" key={index}>
           <h4>{gap.title}</h4>

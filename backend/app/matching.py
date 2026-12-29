@@ -109,7 +109,7 @@ def skill_aliases_in(text):
 
 
 def is_screening_term(term):
-    if term in SCREENING_STOP_TERMS:
+    if term in {"命令", "方向", "如高", "解决系统高", "信计"} or term in SCREENING_STOP_TERMS:
         return False
     if any(stop in term for stop in SCREENING_STOP_TERMS if len(stop) >= 2):
         return False

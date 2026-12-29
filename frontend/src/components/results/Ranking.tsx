@@ -45,7 +45,7 @@ function RankList({ items, selected, jobs, onChoose }: RankingProps) {
     <ol className="match-rank-list" ref={list} aria-label="按匹配分从高到低排序">
       {items.map((item, index) => {
         const job = jobs[item.job_id];
-        const secondary = [job?.company, job?.cities?.[0], analysisLabel(item)].filter(Boolean).join(" · ");
+        const secondary = [job?.company, job?.cities?.[0], item.score_kind === "estimated" ? "预估分" : analysisLabel(item)].filter(Boolean).join(" · ");
         return (
           <li key={item.job_id}>
             <button

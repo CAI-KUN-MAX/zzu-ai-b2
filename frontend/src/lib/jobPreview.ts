@@ -21,7 +21,8 @@ function usableText(value: string | undefined) {
 
 /** 速览只展示开放且标题、公司可读的岗位，关闭、待核验和空白占位不进入抽样池。 */
 export function isPreviewJob(job: Pick<Job, "application_status" | "title" | "company">) {
-  return job.application_status === "open" && usableText(job.title) && usableText(job.company);
+  return job.application_status === "open" && usableText(job.title) && usableText(job.company)
+    && !/社招|资深|总监|首席|高级经理|\bsenior\b/i.test(job.title);
 }
 
 function createRng(seed: number) {

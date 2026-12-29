@@ -18,6 +18,15 @@ class GrowthServiceTests(unittest.IsolatedAsyncioTestCase):
         self.repository = MagicMock()
         self.service = GrowthService(self.repository, asyncio.Semaphore(1))
 
+    async def test_stale_worker_and_timeout(self):
+        self.service.generate = AsyncMock(side_effect=TimeoutError)
+        self.repository.mark_running.return_value = False
+        await self.service.run("i", {}, {}, "stale")
+        self.service.generate.assert_not_awaited()
+        self.repository.mark_running.return_value = True
+        await self.service.run("i", {}, {}, "current")
+        self.repository.finish.assert_called_once_with("i", "current", error="深度复盘生成超时，请重试")
+
     async def test_checks_resource_access_and_five_turns(self):
         self.repository.interview.return_value = None
         with self.assertRaises(HTTPException) as denied:

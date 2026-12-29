@@ -131,7 +131,7 @@
 }
 @media (max-width: 520px) {
   .file-uploader .resume-file { gap: 8px 0; }
-  .file-uploader .resume-file-name strong { font-size: 14px; }
+  .file-uploader .resume-file-name strong { white-space: normal; overflow-wrap: anywhere; font-size: 14px; }
   .file-uploader .resume-summary { gap: 8px; }
   .file-uploader .resume-file .resume-pick { padding-inline: 6px; }
 }

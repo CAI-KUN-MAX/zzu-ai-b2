@@ -141,7 +141,7 @@
 }
 .match-level span { color: var(--match-label); font-weight: 600; }
 .match-level em { color: var(--orange); font-style: normal; }
-.match-identity h2 { font-size: 26px; line-height: 1.35; letter-spacing: -.025em; margin: 6px 0; }
+.match-identity h2 { overflow-wrap: anywhere; font-size: 26px; line-height: 1.35; letter-spacing: -.025em; margin: 6px 0; }
 .match-identity > p { font-size: 14px; color: var(--muted); }
 .match-hero .ui-button { padding-inline: 17px; font-size: 14px; }
 .match-context-error { margin-bottom: 8px; }

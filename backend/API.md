@@ -355,3 +355,8 @@ location ~ ^/api/interviews(?:/[^/]+/answers)?$ {
 ```
 
 前端面试请求超时应为 90 秒，先完成真实浏览器五轮联调，再决定发布。现有线上版本不包含这两个新接口。
+
+### v5 面试回答
+成功提交后返回已保存轮次，新增布尔字段 off_topic（旧记录默认 false）。例如第 3 轮偏题时 off_topic 为 true，status 为 active，round 为 3，feedback.improvements 说明偏题，next_question 使用新的岗位题 ID。第 5 轮返回 completed 和空下一题。原题 ID 与相同答案可重放。
+
+`POST /api/interviews/{id}/finish` 在至少作答一轮后提前结束，返回恢复会话结构。例如完成两题后提前结束返回 status 为 ended、round 为 2、question 为 null、turns 为两轮原题与反馈。重复请求返回相同存档，后续新回答返回 409。可获取逐轮总结，五轮深度复盘仍只接受完整会话。

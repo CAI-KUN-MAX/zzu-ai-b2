@@ -37,7 +37,7 @@ test('growth metric cards use theme tokens instead of hardcoded white', () => {
   assert.match(source, /growth-metric/);
 });
 
-test('result ranking keeps server order instead of re-sorting by updated scores', () => {
+test('result ranking sorts completed batches after applying retry overrides', () => {
   const source = fs.readFileSync(path.join(__dirname, '../src/components/JobResultPage.tsx'), 'utf8');
-  assert.doesNotMatch(source, /sort\(\(a, b\) => b\.score - a\.score\)/);
+  assert.match(source, /if \(task\?\.status === "succeeded"\) ordered\.sort\(\(a, b\) => b\.score - a\.score\)/);
 });

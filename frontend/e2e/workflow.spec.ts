@@ -37,12 +37,14 @@ test("推荐排序、对比、诊断、刷新恢复与五轮面试", async ({ pa
   await expect(page.getByRole("tabpanel", { name: "简历诊断" })).toContainText("技术栈完全命中");
 
   await button(page, "开始模拟面试").click();
+  await expect(page.locator("nav:visible [aria-current=page]")).toHaveText("模拟面试");
   await button(page, "开始第 1 轮").click();
   const answer = page.getByRole("textbox", { name: "你的回答" });
   const progress = page.getByRole("progressbar", { name: "面试进度" });
   for (let n = 1; n <= 5; n++) {
     await expect(progress).toHaveAttribute("aria-valuenow", String(n - 1));
     await expect(answer).toHaveValue("");
+    await expect(page.locator("nav:visible")).toHaveCount(0);
     await answer.fill("太短");
     await expect(button(page, "提交回答")).toBeDisabled();
     await answer.fill("第" + n + "轮，我先和后端确认字段类型，再使用模拟数据验证错误处理，最后通过联调确认。");
@@ -59,6 +61,7 @@ test("推荐排序、对比、诊断、刷新恢复与五轮面试", async ({ pa
   }
   await expect(page.getByRole("heading", { name: "本次练习完成" })).toBeVisible();
   await expect(button(page, "再练一遍")).toBeVisible();
+  await expect(page.locator("nav:visible [aria-current=page]")).toHaveText("模拟面试");
 });
 
 test("演示账号与游客的简历互不覆盖", async ({ page }) => {
@@ -140,4 +143,45 @@ test("选岗列表以岗位标题开头，首页速览仍保留方向图标", as
   await page.getByRole("button", { name: "计算机 5" }).click();
   await expect(page.getByText("找到 5 个岗位")).toBeVisible();
   await expect(list.locator(".job-glyph")).toHaveCount(0);
+});
+
+test("首次移除后刷新不会恢复简历", async ({ page }) => {
+  await upload(page);
+  await button(page, "移除简历").click();
+  await button(page, "移除").click();
+  await expect(button(page, "移除简历")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByLabel("选择简历文件")).toBeAttached();
+  await expect(page.getByText("练习简历.pdf")).toHaveCount(0);
+});
+
+for (const [width, height] of [[360,800], [390,844], [430,932], [768,1024], [1366,768], [1920,1080]]) {
+  test(`首页和岗位库双主题布局 ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({width, height});
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({colorScheme});
+      for (const route of ["/", "/#jobs"]) {
+        await page.goto(route);
+        await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
+        await expect(page.locator("main")).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      }
+    }
+  });
+}
+
+test("提前结束只展示已保存的轮次", async ({ page }) => {
+  await upload(page);
+  await button(page, "为我推荐岗位").click();
+  await button(page, "开始模拟面试").click();
+  await button(page, "开始第 1 轮").click();
+  await page.getByRole("textbox", { name: "你的回答" }).fill("我先核对接口数据格式，使用模拟数据测试错误处理，再联调验证结果。");
+  await button(page, "提交回答").click();
+  await button(page, "提前结束").click();
+  await button(page, "继续面试").click();
+  await button(page, "提前结束").click();
+  await button(page, "确认结束").click();
+  await expect(page.getByText(/已提前结束/)).toBeVisible();
+  await expect(page.getByText(/共 1 轮/)).toBeVisible();
+  await expect(button(page, "提交回答")).toHaveCount(0);
 });

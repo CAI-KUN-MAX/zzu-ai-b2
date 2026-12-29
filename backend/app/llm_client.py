@@ -3,7 +3,7 @@ import asyncio
 import os
 from contextlib import asynccontextmanager
 
-from openai import AsyncOpenAI
+from openai import APIConnectionError, APIStatusError, AsyncOpenAI
 
 BASE_URL = "https://open.bigmodel.cn/api/paas/v4/"
 
@@ -12,6 +12,17 @@ BASE_URL = "https://open.bigmodel.cn/api/paas/v4/"
 # touch a client bound to a closed loop, while concurrent coroutines on the
 # same loop safely share the underlying httpx.AsyncClient connection pool.
 _POOLED_CLIENTS: dict[tuple[int, str, str, float], AsyncOpenAI] = {}
+
+
+async def generate_completion(client, *, retry_transient, **kwargs):
+    """One transport retry inside the caller's total deadline. Never retry a repair."""
+    try:
+        return await client.chat.completions.create(**kwargs)
+    except (APIConnectionError, APIStatusError) as exc:
+        if not retry_transient or getattr(exc, "status_code", None) not in {None, 502, 503, 504}:
+            raise
+    await asyncio.sleep(0.25)
+    return await client.chat.completions.create(**kwargs)
 
 
 def get_api_key(env_var: str = "LLM_API_KEY") -> str:
