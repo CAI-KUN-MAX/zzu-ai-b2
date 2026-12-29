@@ -149,9 +149,7 @@ export function FileUploader({ upload, disabled, heading, primary, secondary, tr
           </Button>}
         </div>
       )}
-      {resume && (
-        <p className="upload-privacy">简历仅用于本次匹配与面试练习，保存在当前浏览器会话对应的服务端记录中，不会公开展示。</p>
-      )}
+      <p className="upload-privacy">简历会保存到服务端，用于匹配与模拟面试。请先隐去身份证号等敏感信息。移除当前选择会保留历史记录。</p>
       {resume && <ResumeParseViewer resumeId={resume.resumeId} />}
       {resume?.status === "need_review" && (
         <p className="upload-warning">解析结果建议人工核对。请查看解析原文，确认关键经历没有遗漏。</p>
@@ -162,9 +160,9 @@ export function FileUploader({ upload, disabled, heading, primary, secondary, tr
           {secondary}
         </div>
       )}
-      {!hasFile && <p className="upload-types">
+      <p className="upload-types">
         <span>可拖入 </span>PDF、DOCX、PNG 或 JPG，最大 15 MB
-      </p>}
+      </p>
       {weChat && <WeChatHelp />}
       {dragging && (
         <div className="upload-drop fade-in" role="status">

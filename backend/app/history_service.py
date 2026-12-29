@@ -4,6 +4,7 @@ import time
 from datetime import datetime, timezone
 from fastapi import HTTPException
 
+from app.resume_text import clean_resume_record
 from app.job_sanitize import sanitize_job_dict
 
 
@@ -19,11 +20,17 @@ class HistoryService:
         rows, total = self.repository.summaries(owner, kind, page, page_size)
         return dict(items=rows, total=total, page=page, page_size=page_size)
 
+    def remove(self, owner, kind, identifier):
+        if not self.repository.remove(owner, kind, identifier):
+            raise HTTPException(status_code=404, detail={"code": "HISTORY_NOT_FOUND", "message": "历史记录不可用"})
+        return {"removed": True}
+
     def detail(self, owner, kind, identifier):
         found = self.repository.detail(owner, kind, identifier)
         if found is None:
             raise HTTPException(status_code=404, detail={"code": "HISTORY_NOT_FOUND", "message": "记录不存在或不属于当前用户"})
         row, resume, payload, ingest_id = found
+        resume = clean_resume_record(dict(resume))
         entry = dict(id=identifier, kind=kind, status=row.get("status", ""),
                      created_at=iso_timestamp(row["created_at"]),
                      updated_at=iso_timestamp(row.get("updated_at", row["created_at"])),
@@ -41,7 +48,15 @@ class HistoryService:
                 visible = {i["job_id"] for i in json.loads(row["result"] or "[]")[:20]}
                 jobs = [j for j in jobs if j["job_id"] in visible]
             mode = "recommend" if recommendation else "manual"
-            entry.update(title="岗位推荐" if recommendation else "岗位匹配", mode=mode,
+            results = json.loads(row["result"] or "[]")
+            first = next((j for j in jobs if results and j["job_id"] == results[0]["job_id"]), None)
+            prefix = f"{first['company']} · {first['title']} · " if first else ""
+            label = "岗位推荐" if recommendation else "岗位匹配"
+            if row["status"] == "succeeded" and any(
+                item.get("degraded_reason") in {"model_failed", "item_timeout", "batch_timeout"} for item in results
+            ):
+                entry["status"] = "partial"
+            entry.update(title=f"{prefix}{label} · {len(jobs)} 个岗位", mode=mode,
                          job_ids=[j["job_id"] for j in jobs])
             result["match"] = dict(taskId=identifier, resumeId=resume["id"], resumeName=resume["name"],
                                    resumeStatus=resume["status"] if resume["status"] in {"ready", "need_review"} else "failed",

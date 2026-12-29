@@ -195,7 +195,7 @@ export interface MatchTask {
  * 单人模拟面试（当前五轮，轮数以接口 max_rounds 为准）
  * ------------------------------------------------------------------ */
 
-export type InterviewStatus = "active" | "completed";
+export type InterviewStatus = "active" | "completed" | "ended";
 
 export interface InterviewQuestion {
   id: string;
@@ -223,6 +223,7 @@ export interface InterviewSession {
 }
 
 export interface InterviewTurn {
+  off_topic?: boolean;
   question: InterviewQuestion;
   answer: string;
   feedback: InterviewFeedback;
@@ -242,6 +243,7 @@ export interface InterviewReport {
 
 /** POST /api/interviews/{id}/answers 响应（HTTP 200），round 为刚完成的轮次 */
 export interface InterviewAnswerResult {
+  off_topic?: boolean;
   interview_id: string;
   status: InterviewStatus;
   round: number;

@@ -71,3 +71,14 @@ async def interview_report(interview_id: str, request: Request):
         rethrow(exc, request_id)
     except Exception as exc:
         internal_error(exc, request_id)
+
+
+@router.post("/api/interviews/{interview_id}/finish", response_model=InterviewRecovery)
+async def finish_interview(interview_id: str, request: Request):
+    request_id = uuid.uuid4().hex
+    try:
+        return request.app.state.interviews.finish_early(interview_id)
+    except HTTPException as exc:
+        rethrow(exc, request_id)
+    except Exception as exc:
+        internal_error(exc, request_id)

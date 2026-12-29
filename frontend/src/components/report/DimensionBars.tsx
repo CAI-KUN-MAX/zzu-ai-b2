@@ -19,10 +19,9 @@ export function DimensionBars({
       <h3 className="report-title">{title}</h3>
       {hint && <p className="report-note">{hint}</p>}
       {!dimensions.length && <p className="report-note">本次未返回维度明细。</p>}
-      {dimensions.map(({ key, label, weight, score }) => (
+      {dimensions.map(({ key, label, score }) => (
         <div className="report-dimension" key={key}>
           <span>{label}</span>
-          {Number.isFinite(weight) && <small>权重 {Math.round(weight * 100)}%</small>}
           {Number.isFinite(score) && (
             <span className="report-track" aria-hidden="true">
               <span style={{ transform: `scaleX(${Math.max(0, Math.min(100, score)) / 100})` }} />

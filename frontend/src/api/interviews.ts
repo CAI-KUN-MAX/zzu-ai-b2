@@ -36,15 +36,24 @@ export async function recoverInterview(id: string): Promise<InterviewRecovery> {
   if (IS_MOCK_MODE) {
     await wait(200);
     const answers = readPractice(id);
-    const question = mockQuestion(answers.length);
+    const ended = sessionStorage.getItem("offer.ended." + id) === "1";
+    const question = ended ? null : mockQuestion(answers.length);
     return {
       interview_id: id, max_rounds: MOCK.max_rounds, question,
-      status: question ? "active" : "completed",
+      status: ended ? "ended" : question ? "active" : "completed",
       round: question ? answers.length + 1 : answers.length,
       turns: answers.map((answer, i) => ({ question: MOCK.questions[i], answer, feedback: MOCK.feedback[i] })),
     };
   }
   return request<InterviewRecovery>(`/api/interviews/${encodeURIComponent(id)}`);
+}
+
+export async function finishInterview(id: string): Promise<InterviewRecovery> {
+  if (IS_MOCK_MODE) {
+    sessionStorage.setItem("offer.ended." + id, "1");
+    return recoverInterview(id);
+  }
+  return request<InterviewRecovery>(`/api/interviews/${encodeURIComponent(id)}/finish`, { method: "POST" });
 }
 
 export async function getInterviewReport(id: string): Promise<InterviewReport> {

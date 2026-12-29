@@ -98,7 +98,8 @@
   h1, h2, h3 { text-wrap: balance; }
   [hidden] { display: none !important; }
 }
-body:has(.is-immersive) { --bottom-nav: 0px; --nav-height: 0px; }
+body:has(.iv-page[data-phase="active"]) .app-navigation { display: none; }
+body:has(.iv-page[data-phase="active"]) { --bottom-nav: 0px; --nav-height: 0px; }
 #main-content { padding-bottom: calc(var(--bottom-nav) + 24px); outline: none; }
 .container-page { width: min(var(--content), calc(100% - var(--gutter) * 2)); margin-inline: auto; }
 .page-heading { padding-block: 48px 32px; }
@@ -143,7 +144,7 @@ body:has(.is-immersive) { --bottom-nav: 0px; --nav-height: 0px; }
   background: var(--surface);
   border-radius: 18px;
 }
-.activity-panel .picker-last { color: var(--accent); padding-block: 8px; }
+.activity-panel .picker-last { min-width: 44px; min-height: 44px; color: var(--accent); padding-block: 8px; }
 .activity-panel :is(.picker-hint, .picker-empty, .picker-error) { margin-block: 12px; }
 .activity-panel :is(select, input, textarea) { max-width: 100%; }
 .activity-panel :is(.bg-white, .bg-white\/70, .bg-white\/80, select, input, textarea) { background: var(--subtle); color: var(--ink); }

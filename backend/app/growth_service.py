@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from app.growth_schemas import DeepReport, PracticeFeedbackDraft, PracticeQuestionDraft, ReportDraft, SpecificDirection
 from app.growth_scoring import comparable, overall_score, validate_report
 from typing import get_args
-from app.llm_client import BASE_URL, get_api_key, strip_markdown_json, use_client
+from app.llm_client import generate_completion, BASE_URL, get_api_key, strip_markdown_json, use_client
 
 logger = logging.getLogger(__name__)
 PHONE = re.compile(r"(?<!\d)(?:\+?86[\s-]*)?1[3-9]\d(?:[\s-]*\d){8}(?!\d)")
@@ -115,12 +115,16 @@ class GrowthService:
 
     async def run(self, interview_id, row, state, token):
         try:
-            self.repository.mark_running(interview_id, token)
-            report = await self.generate(row, state)
+            if not self.repository.mark_running(interview_id, token):
+                return
+            async with asyncio.timeout(180):
+                report = await self.generate(row, state)
             self.repository.finish(interview_id, token, report)
         except asyncio.CancelledError:
             self.repository.finish(interview_id, token)
             raise
+        except TimeoutError:
+            self.repository.finish(interview_id, token, error="深度复盘生成超时，请重试")
         except ContextTooLong:
             self.repository.finish(interview_id, token, error="面试材料过长，暂时无法生成复盘")
         except Exception as exc:
@@ -156,7 +160,7 @@ class GrowthService:
             async with self.gate:
                 async with use_client(key, timeout=80, base_url=BASE_URL, client_cls=AsyncOpenAI) as client:
                     for attempt in range(2):
-                        response = await client.chat.completions.create(model=model, messages=messages,
+                        response = await generate_completion(client, retry_transient=attempt == 0, model=model, messages=messages,
                             response_format={"type": "json_object"}, temperature=0.2, max_tokens=8000)
                         try:
                             if not response.choices or response.choices[0].finish_reason != "stop":

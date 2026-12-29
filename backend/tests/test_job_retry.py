@@ -41,8 +41,13 @@ class JobRetryTests(unittest.TestCase):
         self.assertTrue(model.call_args.kwargs['fresh'])
         refreshed = self.wait(parent)
         self.assertEqual(next(i for i in refreshed['items'] if i['job_id'] == 'a')['stage1_score'], 71)
-        self.assertEqual([i for i in original['items'] if i['job_id'] != 'a'],
-                         [i for i in refreshed['items'] if i['job_id'] != 'a'])
+        def unchanged(batch):
+            return {item['job_id']: {k: v for k, v in item.items() if k != 'rank_index'}
+                    for item in batch['items'] if item['job_id'] != 'a'}
+        self.assertEqual(unchanged(original), unchanged(refreshed))
+        scores = [item['score'] for item in refreshed['items']]
+        self.assertEqual(scores, sorted(scores, reverse=True))
+        self.assertEqual([item['rank_index'] for item in refreshed['items']], list(range(len(scores))))
 
     def test_retry_rejects_another_guest_and_unknown_job(self):
         parent = self.create()

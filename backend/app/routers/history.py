@@ -17,3 +17,9 @@ def list_history(request: Request, response: Response,
 def history_detail(kind: HistoryKind, identifier: str, request: Request, response: Response):
     response.headers["Cache-Control"] = "no-store"
     return request.app.state.history.detail(request.state.owner, kind, identifier)
+
+
+@router.post("/api/history/{kind}/{identifier}/remove")
+def remove_history(kind: HistoryKind, identifier: str, request: Request, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    return request.app.state.history.remove(request.state.owner, kind, identifier)

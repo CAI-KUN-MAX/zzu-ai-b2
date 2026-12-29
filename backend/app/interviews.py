@@ -14,7 +14,7 @@ from openai import AsyncOpenAI, APITimeoutError
 from app.errors import fail, validate_readable_resume
 from app.interview_schemas import (AnswerDraft, Feedback, FirstQuestionDraft, InterviewAnswerResult,
                                    InterviewSession, QuestionDraft)
-from app.llm_client import BASE_URL, get_api_key, log_llm_usage, strip_markdown_json, use_client
+from app.llm_client import generate_completion, BASE_URL, get_api_key, log_llm_usage, strip_markdown_json, use_client
 
 logger = logging.getLogger(__name__)
 TOTAL_TIMEOUT = 75
@@ -232,7 +232,14 @@ STRENGTH_MAX = 600
 DEPENDENT_CLAUSE = re.compile(r"(?:通过|借助|利用|来|以便|从而|进而|用于|用来|使得|然后)")
 
 
-_CLAIMED_USE = re.compile(r"(?:使用了|用了|采用了)([^，。；;\n]{1,40})")
+_CLAIMED_USE = re.compile(r"(?:使用了|用了|采用了|回答了|提到了|介绍了|解释了)([^，。；;\n]{1,40})")
+
+
+_TECHNICAL_TERM = re.compile(r"乐观锁|悲观锁|分布式锁|事务隔离|消息队列|读写分离|[a-zA-Z][a-zA-Z0-9+#.]{1,}")
+
+
+def unsupported_terms(text, answer):
+    return any(token.casefold() not in answer.casefold() for token in _TECHNICAL_TERM.findall(text))
 
 
 def scrub_ungrounded_claim(text, answer):
@@ -241,7 +248,7 @@ def scrub_ungrounded_claim(text, answer):
         return text
     for match in _CLAIMED_USE.finditer(text):
         claim = match.group(1).strip()
-        if claim and claim not in answer and not shares_quote(claim, answer):
+        if claim and (unsupported_terms(claim, answer) or (claim not in answer and not shares_quote(claim, answer))):
             return "可以结合本轮回答补充更具体的做法与验证方式。"
     return text
 
@@ -341,7 +348,7 @@ def parse_output(raw, context):
         # 模型常把题目里的内容写成优点（回答没讲慢查询却夸“优化了慢查询”）：只保留回答里有原文依据的小句
         for strength in draft.feedback.strengths:
             strength.text = grounded_strength(strength.text, context["answer"]) or ""
-        draft.feedback.strengths = [strength for strength in draft.feedback.strengths if strength.text]
+        draft.feedback.strengths = [strength for strength in draft.feedback.strengths if strength.text and not unsupported_terms(strength.text, context["answer"])]
         draft.feedback.improvements = [scrub_ungrounded_claim(text, context["answer"])
                                        for text in draft.feedback.improvements if text not in PLACEHOLDERS]
         draft.feedback.reference_points = [scrub_ungrounded_claim(text, context["answer"])
@@ -478,7 +485,7 @@ class InterviewService:
                     async with use_client(api_key, timeout=CALL_TIMEOUT, base_url=BASE_URL, client_cls=AsyncOpenAI) as client:
                         for attempt in range(2):
                             check_context(messages)
-                            response = await client.chat.completions.create(
+                            response = await generate_completion(client, retry_transient=attempt == 0,
                                 model=model, messages=messages, response_format={"type": "json_object"},
                                 temperature=(CREATE_TEMPERATURE if context["action"] == "create"
                                              else REPAIR_TEMPERATURE),
@@ -628,18 +635,34 @@ class InterviewService:
                     max_rounds=MAX_ROUNDS,
                     question=state["question"] if state["status"] == "active" else None,
                     turns=[dict(question=turn["question"], answer=turn["answer"],
-                                feedback=turn["response"]["feedback"]) for turn in state["turns"]])
+                                feedback=turn["response"]["feedback"], off_topic=turn["response"].get("off_topic", False)) for turn in state["turns"]])
+
+    def finish_early(self, identifier):
+        if identifier in self.busy:
+            fail(409, "INTERVIEW_CONFLICT", "请等待当前回答保存完成")
+        row = self.get(identifier)
+        state = json.loads(row["state"])
+        if not state["turns"]:
+            fail(409, "INTERVIEW_CONFLICT", "请至少完成一轮回答")
+        if state["status"] == "active":
+            state.update(status="ended", round=len(state["turns"]), question=None)
+            with self.store.connect() as db:
+                changed = db.execute("UPDATE interviews SET state=? WHERE id=? AND state=?",
+                                     (json.dumps(state, ensure_ascii=False), identifier, row["state"]))
+                if not changed.rowcount:
+                    fail(409, "INTERVIEW_CONFLICT", "会话已更新，请重新打开")
+        return self.recover(identifier)
 
     def report(self, identifier):
         row = self.get(identifier)
         state = json.loads(row["state"])
-        if state["status"] != "completed":
+        if state["status"] not in {"completed", "ended"}:
             fail(409, "INTERVIEW_NOT_COMPLETED", "面试尚未完成，请完成全部题目后查看总结")
         rounds = []
         for index, turn in enumerate(state["turns"], start=1):
             feedback = turn["response"]["feedback"]
             rounds.append(dict(round=index, question=turn["question"], answer=turn["answer"],
-                               feedback=feedback, resume_suggestions=feedback["improvements"]))
+                               feedback=feedback, off_topic=turn["response"].get("off_topic", False), resume_suggestions=feedback["improvements"]))
         return dict(interview_id=identifier, resume_id=row["resume_id"], jd_text=row["jd_text"],
                     confirmation_notice="请结合岗位要求核对每条提示；仅在符合真实经历时用于简历，不要编造事实。",
                     rounds=rounds)
@@ -654,7 +677,7 @@ class InterviewService:
                 if turn["answer"] == answer:
                     return turn["response"]
                 fail(409, "INTERVIEW_CONFLICT", "该问题已回答，请勿更改答案；如需重新练习，请新建面试")
-        if state["status"] == "completed":
+        if state["status"] != "active":
             fail(409, "INTERVIEW_CONFLICT", "本次面试已完成，请重新开始")
         if state["question"]["id"] != question_id:
             fail(409, "INTERVIEW_CONFLICT", "问题与当前面试轮次不符，请回答当前问题")
@@ -663,7 +686,7 @@ class InterviewService:
         # No await occurs between reading state and taking this single-worker guard.
         self.busy.add(identifier)
         try:
-            history = [dict(question=turn["question"], answer=turn["answer"]) for turn in state["turns"]]
+            history = [dict(question=turn["question"], answer=turn["answer"]) for turn in state["turns"] if not turn["response"].get("off_topic")]
             history.append(dict(question=state["question"], answer=answer))
             context = dict(action="answer", round=state["round"], resume=row["resume_text"],
                            jd=row["jd_text"], history=history, answer=answer,
@@ -674,25 +697,19 @@ class InterviewService:
                 feedback = dict(
                     strengths=[],
                     improvements=["刚才的回答偏离了当前面试题，请重新围绕岗位或简历中的项目作答。"],
-                    reference_points=[f"请回到原题：{state['question']['text'][:40]}", "说明与岗位相关的技术做法、取舍和验证方式。"],
+                    reference_points=[f"本轮原题：{state['question']['text'][:40]}", "说明与岗位相关的技术做法、取舍和验证方式。"],
                 )
-                next_question = dict(id=state["question"]["id"], text=state["question"]["text"],
-                                     focus=state["question"].get("focus") or "请重新回答当前题", source="fallback")
-                result = InterviewAnswerResult(interview_id=identifier, status="active",
-                                               round=state["round"], feedback=feedback,
-                                               next_question=next_question).model_dump()
-                state["off_topic_prompt"] = True
-                with self.store.connect() as db:
-                    db.execute("UPDATE interviews SET state=? WHERE id=?", (json.dumps(state, ensure_ascii=False), identifier))
-                return result
-            draft, source = await self.generate(context, request_id)
+                next_question = None if follow is None else dict(
+                    id=uuid.uuid4().hex, text=follow.text, focus=follow.focus, source="fallback")
+            else:
+                draft, source = await self.generate(context, request_id)
+                next_question = None if draft.next_question is None else dict(
+                    id=uuid.uuid4().hex, text=draft.next_question.text, focus=draft.next_question.focus, source=source)
+                feedback = dict(strengths=[item.text for item in draft.feedback.strengths],
+                                improvements=draft.feedback.improvements, reference_points=draft.feedback.reference_points)
             if row["expires_at"] <= time.time():
                 fail(410, "INTERVIEW_EXPIRED", "面试会话已过期，请重新开始")
-            next_question = None if draft.next_question is None else dict(
-                id=uuid.uuid4().hex, text=draft.next_question.text, focus=draft.next_question.focus, source=source)
-            feedback = dict(strengths=[item.text for item in draft.feedback.strengths],
-                            improvements=draft.feedback.improvements, reference_points=draft.feedback.reference_points)
-            result = InterviewAnswerResult(interview_id=identifier,
+            result = InterviewAnswerResult(interview_id=identifier, off_topic=off_topic,
                                            status="completed" if state["round"] == MAX_ROUNDS else "active",
                                            round=state["round"], feedback=feedback, next_question=next_question).model_dump()
             state["turns"].append(dict(question=state["question"], answer=answer, response=result))

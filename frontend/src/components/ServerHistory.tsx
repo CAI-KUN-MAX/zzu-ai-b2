@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { getHistoryDetail, listHistory, type HistoryDetail, type HistoryEntry, type HistoryFilter, type HistoryList } from "../api/history";
+import { Button, Dialog } from "./ui";
+import { removeHistory, getHistoryDetail, listHistory, type HistoryDetail, type HistoryEntry, type HistoryFilter, type HistoryList } from "../api/history";
 import type { StoredJobMatch } from "../lib/jobMatchStorage";
 
 interface HistoryPageProps {
@@ -21,7 +22,7 @@ const KIND_LABEL = { job_match: "岗位匹配", resume: "简历", interview: "�
 const STATUS_LABEL: Record<string, string> = {
   queued: "排队中", running: "处理中", succeeded: "已完成", partial: "部分完成", failed: "未完成",
   ready: "解析完成", need_review: "建议核对", parsing: "解析中", not_resume: "不是简历",
-  active: "进行中", completed: "已完成", expired: "会话已过期",
+  ended: "提前结束", active: "进行中", completed: "已完成", expired: "会话已过期",
 };
 
 function displayTime(value: string) {
@@ -34,6 +35,8 @@ function errorText(error: unknown) {
 }
 
 export function HistoryPage({ authenticated, onOpenMatch, onUseResume, onOpenGrowth, onContinueInterview, onBrowse }: HistoryPageProps) {
+  const [removing, setRemoving] = useState<HistoryEntry | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [kind, setKind] = useState<HistoryFilter>("all");
   const [page, setPage] = useState(1);
   const [attempt, setAttempt] = useState(0);
@@ -52,6 +55,7 @@ export function HistoryPage({ authenticated, onOpenMatch, onUseResume, onOpenGro
     let cancelled = false;
     const controller = new AbortController();
     detailController.current?.abort();
+    setRemoving(null);
     setOpeningId(null);
     setDetail(null);
     setDetailError(null);
@@ -97,12 +101,32 @@ export function HistoryPage({ authenticated, onOpenMatch, onUseResume, onOpenGro
     }
   }
 
+  async function confirmRemoval() {
+    if (!removing || deleting) return;
+    setDeleting(true);
+    try {
+      await removeHistory(removing);
+      if (page > 1 && data?.items.length === 1) setPage(page - 1);
+      else setAttempt(value => value + 1);
+    } catch (cause) {
+      setDetailError(errorText(cause));
+    } finally {
+      setDeleting(false);
+      setRemoving(null);
+    }
+  }
+
   const pages = data ? Math.max(1, Math.ceil(data.total / data.page_size)) : 1;
   const canUseResume = detail?.entry.kind === "resume" && detail.entry.ingest_task_id &&
     ["ready", "need_review"].includes(detail.entry.resume_status ?? detail.entry.status);
 
   return (
     <div className="activity-panel min-w-0 [overflow-wrap:anywhere]">
+      {removing && <Dialog size="sm" title="从历史记录移除？" onClose={() => !deleting && setRemoving(null)}
+        footer={<><Button variant="secondary" disabled={deleting} onClick={() => setRemoving(null)}>取消</Button>
+          <Button variant="danger" loading={deleting} onClick={() => void confirmRemoval()}>确认移除</Button></>}>
+        将移除“{removing.title}”的历史入口。原始简历、匹配任务和面试报告会保留。
+      </Dialog>}
       <div className="picker-title">
         <div><span className="offer-eyebrow">练习记录</span><h1>历史记录</h1>
           <p>查看当前浏览器保存的简历、岗位匹配和模拟面试记录；清除 Cookie 后可能无法找回。</p>
@@ -114,11 +138,11 @@ export function HistoryPage({ authenticated, onOpenMatch, onUseResume, onOpenGro
         <div className="flex flex-wrap gap-2" role="group" aria-label="记录类型">
           {FILTERS.map(filter => <button key={filter.value} type="button" aria-pressed={kind === filter.value}
             onClick={() => { setKind(filter.value); setPage(1); }}
-            className={`rounded-xl px-3 py-2 text-sm min-h-11 ${kind === filter.value ? "bg-[var(--primary)] text-white" : "border border-surface-line bg-white text-ink-700"}`}>{filter.label}</button>)}
+            className={`rounded-xl px-3 py-2 text-sm min-h-11 ${kind === filter.value ? "bg-[var(--primary)] text-[color:var(--on-primary)]" : "border border-surface-line bg-white text-ink-700"}`}>{filter.label}</button>)}
         </div>
         {loading ? <p className="picker-hint" role="status">正在加载历史记录…</p> : error ? (
           <p className="picker-error" role="alert">{error} <button type="button" onClick={() => setAttempt(value => value + 1)}>重新加载</button></p>
-        ) : !data?.items.length ? <div className="picker-empty"><p>这里还没有{kind === "all" ? "历史" : FILTERS.find(filter => filter.value === kind)?.label}记录。</p>{onBrowse && <button type="button" className="mt-3 rounded-xl bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-white min-h-11" onClick={onBrowse}>去选择岗位</button>}</div> : (
+        ) : !data?.items.length ? <div className="picker-empty"><p>这里还没有{kind === "all" ? "历史" : FILTERS.find(filter => filter.value === kind)?.label}记录。</p>{onBrowse && <button type="button" className="mt-3 rounded-xl bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-[color:var(--on-primary)] min-h-11" onClick={onBrowse}>去选择岗位</button>}</div> : (
           <>
             <p className="picker-hint">共 {data.total} 条记录，按最近创建时间排列。</p>
             <ul className="mt-4 grid min-w-0 gap-3">
@@ -132,11 +156,13 @@ export function HistoryPage({ authenticated, onOpenMatch, onUseResume, onOpenGro
                       {entry.kind === "interview" && entry.round != null ? ` · 第 ${entry.round}${entry.max_rounds ? ` / ${entry.max_rounds}` : ""} 轮` : ""}
                     </p>
                   </div>
+                  <button type="button" className="picker-last" aria-label={`从历史移除${entry.title}`}
+                    onClick={() => setRemoving(entry)}>移除记录</button>
                   <button type="button" onClick={() => void openEntry(entry)} disabled={openingId === entry.id}
-                    className="shrink-0 rounded-xl bg-[var(--primary)] px-3 py-2 text-xs font-semibold text-white disabled:opacity-60 min-h-11"
+                    className="shrink-0 rounded-xl bg-[var(--primary)] px-3 py-2 text-xs font-semibold text-[color:var(--on-primary)] disabled:opacity-60 min-h-11"
                     aria-label={`查看${entry.title || KIND_LABEL[entry.kind]}`}>{openingId === entry.id ? "加载中…" : entry.kind === "job_match" ? "查看匹配" : "查看详情"}</button>
                   {entry.kind === "interview" && entry.status === "active" && onContinueInterview && (
-                    <button type="button" className="shrink-0 rounded-xl bg-[var(--primary)] px-3 py-2 text-xs font-semibold text-white min-h-11"
+                    <button type="button" className="shrink-0 rounded-xl bg-[var(--primary)] px-3 py-2 text-xs font-semibold text-[color:var(--on-primary)] min-h-11"
                       onClick={() => onContinueInterview(entry.id)}>继续面试</button>
                   )}
                 </div>

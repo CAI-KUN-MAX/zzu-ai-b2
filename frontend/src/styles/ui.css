@@ -22,7 +22,7 @@
 .ui-link { color: var(--accent); }
 .ui-sm { font-size: 14px; padding-inline: 16px; min-height: 36px; gap: 6px; }
 .ui-lg { font-size: 17px; min-height: 50px; padding-inline: 28px; }
-.ui-icon { min-height: 40px; width: 40px; padding: 0; flex-shrink: 0; }
+.ui-icon { min-height: 44px; width: 44px; padding: 0; flex-shrink: 0; }
 .ui-button.ui-link { padding-inline: 0; }
 @media (hover:hover) {
   .ui-primary:enabled:hover { background-color: var(--primary-hover); }

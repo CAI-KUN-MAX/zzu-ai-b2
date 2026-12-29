@@ -44,6 +44,7 @@ class InterviewSession(StrictModel):
 
 
 class InterviewAnswerResult(StrictModel):
+    off_topic: bool = False
     interview_id: str
     status: Literal["active", "completed"]
     round: int = Field(ge=1, le=5)
@@ -53,6 +54,7 @@ class InterviewAnswerResult(StrictModel):
 
 
 class InterviewTurn(StrictModel):
+    off_topic: bool = False
     question: Question
     answer: str
     feedback: Feedback
@@ -60,7 +62,7 @@ class InterviewTurn(StrictModel):
 
 class InterviewRecovery(StrictModel):
     interview_id: str
-    status: Literal["active", "completed"]
+    status: Literal["active", "completed", "ended"]
     round: int = Field(ge=1, le=5)
     max_rounds: Literal[5] = 5
     question: Question | None

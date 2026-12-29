@@ -14,7 +14,7 @@ from fastapi import HTTPException
 from openai import APITimeoutError, AsyncOpenAI
 from pydantic import ValidationError
 
-from app.llm_client import get_api_key, log_llm_usage, strip_markdown_json, use_client
+from app.llm_client import generate_completion, get_api_key, log_llm_usage, strip_markdown_json, use_client
 from app.mock_data import MOCK_RESPONSES
 from app.resume_content import classify_resume
 from app.schemas import DiagnoseRequest, DiagnoseResponse, MetaInfo
@@ -428,7 +428,7 @@ async def diagnose(
                     # 第一次 do_sample=false，同一输入尽量得到相同分数（此时 temperature 不生效）；
                     # 修复重试开启采样，避免重复输出同一份不合格结果
                     repair = attempt > 1
-                    response = await client.chat.completions.create(
+                    response = await generate_completion(client, retry_transient=not repair,
                         model=MODEL, messages=messages, temperature=REPAIR_TEMPERATURE if repair else 0.2,
                         response_format={"type": "json_object"}, max_tokens=MAX_TOKENS,
                         extra_body={"do_sample": repair},

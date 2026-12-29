@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, IS_MOCK_MODE } from "../../api/http";
 import {
-  ANSWER_MAX, ANSWER_MIN, answerLength, createInterview, getInterviewReport,
+  ANSWER_MAX, ANSWER_MIN, answerLength, createInterview, finishInterview, getInterviewReport,
   isSessionExpired, recoverInterview, submitAnswer,
 } from "../../api/interviews";
 import { getStorageScope } from "../../lib/jobMatchStorage";
@@ -44,7 +44,7 @@ function saveSession(key: string, resumeId: string, jdText: string, id: string |
 function validateSession(session: InterviewSession) {
   if (!session.interview_id || !Number.isInteger(session.max_rounds) ||
       !Number.isInteger(session.round) || session.round < 1 || session.round > session.max_rounds ||
-      (session.status !== "completed" && (!session.question?.id || !session.question.text))) {
+      (session.status === "active" && (!session.question?.id || !session.question.text))) {
     throw new ApiError("面试信息不完整，请重试。");
   }
 }
@@ -129,7 +129,7 @@ export function useInterview(resumeId: string, jdText: string) {
         interview_id,
         status: result.status,
         // The answer response reports the round just finished, not the next one.
-        round: retrySame ? result.round : result.round + (result.status === "active" ? 1 : 0),
+        round: result.round + (result.status === "active" ? 1 : 0),
         max_rounds: result.max_rounds,
         question: result.next_question,
       };
@@ -137,10 +137,12 @@ export function useInterview(resumeId: string, jdText: string) {
       if (result.interview_id !== interview_id || result.round !== session.round || !result.feedback) {
         throw new ApiError("本轮反馈不完整，请重试。");
       }
-      if (!retrySame) {
-        const round = { round: result.round, answer: text, feedback: result.feedback, question };
-        setRounds((previous) => [...previous, round]);
+      if (retrySame || !["active", "completed"].includes(result.status) ||
+          (result.status === "completed") !== (result.round === session.max_rounds)) {
+        throw new ApiError("未确认本轮已保存，请重试。");
       }
+      const round = { off_topic: result.off_topic, round: result.round, answer: text, feedback: result.feedback, question };
+      setRounds((previous) => [...previous, round]);
       setAnswer("");
       setSession(next);
     } catch (error) {
@@ -150,6 +152,26 @@ export function useInterview(resumeId: string, jdText: string) {
         expired: isSessionExpired(error),
         conflict: error instanceof ApiError && error.status === 409 && /已回答|已完成|轮次不符/.test(error.message),
       });
+    } finally {
+      inFlight.current = false;
+      setPending(null);
+    }
+  }
+
+  async function finish() {
+    if (!session || pending || inFlight.current || !rounds.length) return;
+    inFlight.current = true;
+    setPending("submit");
+    try {
+      const saved = await finishInterview(session.interview_id);
+      validateSession(saved);
+      if (saved.interview_id !== session.interview_id || saved.status !== "ended") throw new Error();
+      setRounds(saved.turns.map((turn, index) => ({ ...turn, round: index + 1 })));
+      setSession(saved);
+      setAnswer("");
+      setFailure(null);
+    } catch {
+      setFailure({ message: "提前结束未确认，请保留回答并重试。" });
     } finally {
       inFlight.current = false;
       setPending(null);
@@ -166,7 +188,7 @@ export function useInterview(resumeId: string, jdText: string) {
 
   return {
     session, rounds, answer, setAnswer, words, canSubmit, pending, failure,
-    start, submit, restart, recover: () => setRetry((value) => value + 1),
+    start, submit, finish, restart, recover: () => setRetry((value) => value + 1),
   };
 }
 

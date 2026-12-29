@@ -46,25 +46,27 @@ function ScoreDetails({ item, embedding }: AnalysisProps) {
     <details className="report-fold">
       <summary>评分说明<ChevronDown size={18} aria-hidden="true" /></summary>
       <div className="match-explanation">
+        {!!item.subscores?.length && <p>规则分权重为 {item.subscores.map(part =>
+          `${part.label} ${Math.round(part.weight * 100)}%`).join("、")}。</p>}
         {weighted && (
-          <p>{scoreCaption(item)}为 {item.score} 分。诊断分 {item.report?.overall_score} 分仅解释简历证据，不单独作为排序依据。</p>
+          <p>{scoreCaption(item)}为 {item.score} 分。基础分 {item.stage1_score} 分占 35%，AI 诊断分 {item.report?.overall_score} 分占 65%，加权后取整。</p>
         )}
         {isSample(item) && <p>模拟报告仅展示诊断样例，不参与加权。</p>}
         <p>
-          规则分根据技能关键词、字符相似度与学历计算。
-          {item.intent_bonus ? `识别到相符的求职意向，本次加 ${item.intent_bonus} 分。` : null}
+          规则分 {item.rule_score ?? "未记录"} 源于技能关键词、字符相似度与学历。基础分 {item.stage1_score} 用于初排，推荐时还可能结合检索相关性和求职意向。
+          {item.intent_bonus ? `规则分已计入求职意向加分  ${item.intent_bonus} 分。` : null}
         </p>
         {item.embedding_similarity != null ? (
           <p>
             简历与岗位的内容相近程度{similarityLabel(item.embedding_similarity)}。
-            基础分由规则分{item.rule_score != null && ` ${item.rule_score} 分`}（80%）和本批次内容相近程度的排名百分位（20%）组成。
+
           </p>
         ) : embedding === "pending" ? (
           <p>正在比较简历与岗位描述的内容。</p>
         ) : embedding === "disabled" || embedding === "degraded" ? (
-          <p>本次未比较内容相近程度，基础分采用规则分。</p>
+          <p>本次未比较内容相近程度。</p>
         ) : null}
-        <p>分数用于本批岗位排序。关键词可能漏识别，请核对原始简历和招聘要求。</p>
+        <p>诊断结束后按显示分数降序排列，同分保持原顺序。关键词可能漏识别，请核对原始简历和招聘要求。</p>
       </div>
     </details>
   );

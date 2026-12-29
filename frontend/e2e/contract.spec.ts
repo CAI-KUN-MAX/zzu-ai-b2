@@ -18,6 +18,7 @@ test("接口模式下身份重试、重复上传、解析轮询及失败任务�
     await server.listen();
     const origin = "http://127.0.0.1:5179";
     let connected = false;
+    let removed = false;
     let uploads = 0;
     let polls = 0;
     const submitted: unknown[] = [];
@@ -37,7 +38,12 @@ test("接口模式下身份重试、重复上传、解析轮询及失败任务�
             json: { authenticated: false, user: null },
           });
         case "/api/history":
-          return route.fulfill({ json: { items: [], total: 0, page: 1, page_size: 20 } });
+          return route.fulfill({ json: { items: removed ? [] : [{
+            id: "record1", kind: "resume", title: "虚构简历", created_at: "2026-01-01", status: "ready",
+          }], total: removed ? 0 : 1, page: 1, page_size: 20 } });
+        case "/api/history/resume/record1/remove":
+          removed = true;
+          return route.fulfill({ json: { removed } });
         case "/api/growth":
           return route.fulfill({ json: { interview_count: 3, reports: [], goal: "auto",
             achievements: [], latest_score: 86, latest_change: null } });
@@ -86,8 +92,14 @@ test("接口模式下身份重试、重复上传、解析轮询及失败任务�
     expect(uploads).toBe(2);
     expect(polls).toBe(2);
     await button("历史记录").click();
+    await button("从历史移除虚构简历").click();
+    await button("取消").click();
+    expect(removed).toBe(false);
+    await button("从历史移除虚构简历").click();
+    await button("确认移除").click();
     await expect(page.getByText(/这里还没有/)).toBeVisible();
-    await button("我的成长中心").click();
+    await expect(button("我的成长中心")).toHaveCount(0);
+    await button("成长中心").click();
     await expect(page.getByText(/最近评分：86/)).toBeVisible();
     await page.goBack();
     await expect(button("刷新记录")).toBeVisible();

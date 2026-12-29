@@ -59,3 +59,7 @@ export function listHistory(kind: HistoryFilter, page: number, signal?: AbortSig
 export function getHistoryDetail(entry: Pick<HistoryEntry, "id" | "kind">, signal?: AbortSignal) {
   return request<HistoryDetail>(`/api/history/${entry.kind}/${encodeURIComponent(entry.id)}`, { signal });
 }
+
+export function removeHistory(entry: Pick<HistoryEntry, "id" | "kind">) {
+  return request<{ removed: boolean }>(`/api/history/${entry.kind}/${encodeURIComponent(entry.id)}/remove`, { method: "POST" });
+}

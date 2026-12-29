@@ -166,6 +166,39 @@ class InterviewTests(unittest.TestCase):
         self.assertTrue(error["request_id"])
         self.assertTrue(error["message"])
 
+    def test_off_topic_saved_and_replayed(self):
+        for topic in ("篮球", "天气", "烹饪"):
+            session = self.create()
+            identifier, question = session["interview_id"], session["question"]
+            for number in range(1, 6):
+                answer = topic * 20 if number >= 3 else ANSWER
+                result = self.submit(identifier, question["id"], answer).json()
+                self.assertEqual(result["round"], number)
+                self.assertEqual(result["off_topic"], number >= 3)
+                self.assertEqual(self.submit(identifier, question["id"], answer).json(), result)
+                if number >= 3:
+                    self.assertIn("偏离", result["feedback"]["improvements"][0])
+                question = result["next_question"]
+                if question:
+                    self.assertNotIn(topic, question["text"])
+            self.assertIsNone(question)
+            turns = app.state.interviews.recover(identifier)["turns"]
+            self.assertEqual(len(turns), 5)
+            self.assertEqual(turns[2]["answer"], topic * 20)
+
+    def test_finish_early_only_summarizes_saved_answers(self):
+        session = self.create()
+        identifier = session["interview_id"]
+        url = f"/api/interviews/{identifier}/finish"
+        self.assertEqual(self.http.post(url).status_code, 409)
+        next_id = self.submit(identifier, session["question"]["id"]).json()["next_question"]["id"]
+        saved = self.http.post(url).json()
+        self.assertEqual(saved["status"], "ended")
+        self.assertEqual(saved, self.http.post(url).json())
+        self.assertEqual(self.submit(identifier, next_id).status_code, 409)
+        report = self.http.get(f"/api/interviews/{identifier}/report").json()
+        self.assertEqual([turn["answer"] for turn in report["rounds"]], [ANSWER])
+
     def test_five_round_contract_and_replay_after_completion(self):
         session = self.create()
         InterviewSession.model_validate(session)

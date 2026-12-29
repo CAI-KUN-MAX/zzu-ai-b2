@@ -85,7 +85,7 @@ export function JobResultPage({
   useEffect(() => {
     if (!retryTask || !itemRetry?.taskId) return;
     const item = retryTask.items.find(i => i.job_id === itemRetry.jobId);
-    if (item) {
+    if (item && retryTask.status === "succeeded") {
       setOverrides(previous => ({ ...previous, [item.job_id]: item }));
       setRetryTaskIds(previous => ({ ...previous, [item.job_id]: itemRetry.taskId! }));
     }
@@ -102,6 +102,7 @@ export function JobResultPage({
 
   async function handleItemRetry(jobId: string, options?: { useCache?: boolean }) {
     if (retryInFlight.current) return;
+    setSelectedId(jobId);
     retryInFlight.current = true;
     setItemRetryError(null);
     const parentId = taskId;
@@ -132,10 +133,13 @@ export function JobResultPage({
 
   const items = useMemo(() => {
     const ordered = (task?.items ?? []).map(item => overrides[item.job_id] ?? item);
+    if (task?.status === "succeeded") ordered.sort((a, b) => b.score - a.score);
     return mode === "recommend" ? ordered.slice(0, 20) : ordered;
   }, [task, mode, overrides]);
   const selected = items.find(item => item.job_id === selectedId) ?? items[0];
   const jobs = useResultJobs(items, jobIndex);
+  const failedCount = items.filter(item => ["model_failed", "item_timeout", "batch_timeout"]
+    .includes(item.degraded_reason ?? "")).length;
 
   useEffect(() => {
     if (interviewing || !interview) return;
@@ -213,7 +217,7 @@ export function JobResultPage({
           resumeName={resumeName}
           resumeStatus={resumeStatus}
           jdText={interview.request.jd_text}
-          jobTitle={interview.title}
+          jobTitle={jobs[interview.jobId] ? `${jobs[interview.jobId].title} · ${jobs[interview.jobId].company}` : interview.title}
           confirmedTips={tips[interview.jobId]}
           onOpenGrowth={onOpenGrowth} onExit={exitInterview}
         />
@@ -239,6 +243,9 @@ export function JobResultPage({
         {itemRetryError && <p role="alert">{itemRetryError}</p>}
         {itemRetry && <p role="status">正在重新分析岗位…</p>}
         {retryTransient && retryPollError && <Button onClick={refetchRetry}>重新获取分析进度</Button>}
+        {task?.status === "succeeded" && failedCount > 0 && (
+          <p role="status" className="match-notice">部分完成，{failedCount} 个岗位未能生成深度诊断。选中对应岗位可重新诊断。</p>
+        )}
         {selected && (task?.status === "succeeded" || task?.status === "failed") && selected.degraded && selected.degraded_reason !== "not_selected" && (
           <Button variant="secondary" disabled={!!itemRetry} onClick={() => handleItemRetry(selected.job_id)}>
             重新诊断 · {selected.title}

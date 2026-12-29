@@ -130,4 +130,22 @@ class HistoryTests(unittest.TestCase):
             payload['jobs'] += [fixtures.fixture_job('candidate'+str(i)) for i in range(20)]
             db.execute('UPDATE tasks SET payload=? WHERE id=?', (json.dumps(payload), match))
         result = self.client.get('/api/history?kind=job_match').json()
-        self.assertEqual(result['items'][0]['title'], '岗位推荐 · 1 个岗位')
+        self.assertTrue(result['items'][0]['title'].endswith('岗位推荐 · 1 个岗位'))
+        self.assertIn(payload['jobs'][0]['company'], result['items'][0]['title'])
+        self.assertEqual(self.client.get('/api/history/job_match/' + match).json()['entry']['title'],
+                         result['items'][0]['title'])
+
+    def test_remove_one_history_record_is_scoped(self):
+        owner = self.guest_owner(self.client)
+        resume, _, match, _ = self.seed(owner, 'remove')
+        path = '/api/history/job_match/' + match
+        stranger = CsrfClient(app)
+        try:
+            self.assertEqual(stranger.post(path + '/remove').status_code, 404)
+        finally:
+            stranger.close()
+        self.assertEqual(self.client.post(path + '/remove').json(), {'removed': True})
+        self.assertEqual(self.client.get(path).status_code, 404)
+        self.assertEqual(self.client.get('/api/history').json()['total'], 2)
+        self.assertEqual(self.client.get('/api/history/resume/' + resume).status_code, 200)
+        self.assertIsNotNone(app.state.store.get('tasks', match))

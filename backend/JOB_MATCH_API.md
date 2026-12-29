@@ -70,3 +70,4 @@ analysis_status：pending/running 表示尚未结束（degraded=true、degraded_
 内部失败通过轮询返回 failed、JOB_MATCH_FAILED；基础评分尚未完成就耗尽整批预算时为 failed、JOB_MATCH_TIMEOUT；重启返回 failed、TASK_INTERRUPTED。错误不包含原文或模型内部异常。完整请求、排队、运行、成功、部分/全部降级、上下文与错误示例位于独立 JSON，示例数据均为虚构联调夹具，不能计入真实岗位数量。
 
 2026-10-27 目录含 40 条满足多专业测试结构门槛的真实岗位，十类各 4 条，其中最低学历硕士/博士 12 条、本科 28 条；可投岗位仍只有 11 条。前端不得把测试池中的 unverified 记录显示为已核验可投。岗位状态以 `verified_at` 时点为准，到达截止日期后需要重新核验。具体来源和缺口见 `catalogue/VALIDATION.md`。
+例如同批诊断前 A 80、B 70，诊断完成后 A 60、B 75，则返回 B、A。同分保持上一顺序，单岗重试后更新原批次。
